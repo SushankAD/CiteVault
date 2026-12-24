@@ -70,6 +70,7 @@ flowchart LR
 ```text
 CiteVault/
 ├── docker-compose.yml                 # One-command full-stack setup (db + backend + frontend)
+├── LICENSE
 ├── README.md
 ├── .github/
 │   └── workflows/
