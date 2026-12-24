@@ -1,6 +1,6 @@
-from dataclasses import dataclass
 import io
 import re
+from dataclasses import dataclass
 
 from pypdf import PdfReader
 

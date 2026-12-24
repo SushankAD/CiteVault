@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
@@ -11,7 +13,7 @@ router = APIRouter(prefix="/api", tags=["search"])
 @router.post("/search", response_model=SearchResponse)
 def search_documents(
     payload: SearchRequest,
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> SearchResponse:
     """Run hybrid semantic + keyword search merged via Reciprocal Rank Fusion."""
     results = hybrid_search_rrf(db, query_text=payload.query, top_k=payload.top_k)

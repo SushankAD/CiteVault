@@ -10,3 +10,5 @@ pydantic-settings
 sentence-transformers
 openai
 pytest
+httpx
+ruff

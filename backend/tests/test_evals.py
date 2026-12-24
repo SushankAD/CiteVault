@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from sqlalchemy import func
 
 from app.db.models import Chunk, Document, EvalRun
@@ -39,6 +40,7 @@ def _find_matching_rank(
     return None
 
 
+@pytest.mark.eval
 def test_hybrid_search_eval_metrics() -> None:
     """Evaluate hybrid_search_rrf Recall@5 and MRR against the benchmark dataset."""
     cases = json.loads(EVAL_DATASET_PATH.read_text(encoding="utf-8"))

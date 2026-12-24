@@ -1,0 +1,7 @@
+[tool.pytest.ini_options]
+markers = [
+    "eval: retrieval evaluation suite requiring PostgreSQL and embedding model",
+]
+
+[tool.ruff]
+extend-exclude = ["alembic"]

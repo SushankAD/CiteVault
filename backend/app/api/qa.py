@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -11,7 +13,7 @@ router = APIRouter(prefix="/api", tags=["qa"])
 @router.post("/ask", response_model=AskResponse)
 def ask_question(
     payload: AskRequest,
-    db: Session = Depends(get_db),
+    db: Annotated[Session, Depends(get_db)],
 ) -> AskResponse:
     """Answer a question using hybrid search and grounded inline citations."""
     try:

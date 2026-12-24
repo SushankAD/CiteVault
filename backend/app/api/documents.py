@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pypdf.errors import PdfReadError
@@ -17,7 +18,9 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
 
 
 @router.get("", response_model=list[DocumentListItem])
-def list_documents(db: Session = Depends(get_db)) -> list[DocumentListItem]:
+def list_documents(
+    db: Annotated[Session, Depends(get_db)],
+) -> list[DocumentListItem]:
     """List uploaded documents ordered newest-first."""
     docs = db.scalars(select(Document).order_by(Document.created_at.desc())).all()
     return [DocumentListItem.model_validate(doc) for doc in docs]
@@ -29,8 +32,8 @@ def list_documents(db: Session = Depends(get_db)) -> list[DocumentListItem]:
     status_code=status.HTTP_201_CREATED,
 )
 async def upload_document(
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
+    file: Annotated[UploadFile, File(...)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> DocumentUploadResponse:
     """Parse an uploaded PDF into paragraph chunks and store them in PostgreSQL."""
     raw_filename = file.filename or ""
