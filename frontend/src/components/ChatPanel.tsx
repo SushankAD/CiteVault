@@ -1,5 +1,8 @@
 import { Loader2, MessageSquareText, Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import ReactMarkdown from "react-markdown";
+import rehypeKatex from "rehype-katex";
+import remarkMath from "remark-math";
 
 import type { AskResponse, Citation } from "../types/api";
 
@@ -15,6 +18,26 @@ interface ChatPanelProps {
   onSelectCitation: (citation: Citation) => void;
 }
 
+function formatAnswerWithCitationLinks(
+  answer: string,
+  citations: Citation[],
+): string {
+  const validIndices = new Set(citations.map((c) => c.index));
+  return answer.replace(
+    /\[(\d+(?:\s*,\s*\d+)*)\](?!\()/g,
+    (fullMatch, group: string) => {
+      const indices = group
+        .split(",")
+        .map((part) => Number(part.trim()))
+        .filter((num) => Number.isInteger(num) && num > 0);
+      if (indices.length === 0 || !indices.every((n) => validIndices.has(n))) {
+        return fullMatch;
+      }
+      return indices.map((n) => `[cite-${n}](#cite-${n})`).join(" ");
+    },
+  );
+}
+
 function AnswerWithBadges({
   answer,
   citations,
@@ -26,42 +49,76 @@ function AnswerWithBadges({
   activeCitation: Citation | null;
   onSelectCitation: (citation: Citation) => void;
 }) {
-  const parts = answer.split(/(\[\d+\])/g);
+  const formattedAnswer = formatAnswerWithCitationLinks(answer, citations);
 
   return (
-    <p className="text-sm leading-relaxed whitespace-pre-wrap text-zinc-200">
-      {parts.map((part, idx) => {
-        const match = /^\[(\d+)\]$/.exec(part);
-        if (!match) {
-          return <span key={idx}>{part}</span>;
-        }
-        const badgeIndex = Number(match[1]);
-        const citation = citations.find((c) => c.index === badgeIndex);
-        if (!citation) {
-          return <span key={idx}>{part}</span>;
-        }
+    <div className="space-y-2.5 text-sm leading-relaxed text-zinc-200 [&_.katex-display]:my-3 [&_.katex-display]:overflow-x-auto [&_.katex-display]:py-1">
+      <ReactMarkdown
+        remarkPlugins={[remarkMath]}
+        rehypePlugins={[rehypeKatex]}
+        components={{
+          p: ({ children }) => <p className="leading-relaxed">{children}</p>,
+          ul: ({ children }) => (
+            <ul className="list-disc space-y-1.5 pl-5 text-zinc-200">
+              {children}
+            </ul>
+          ),
+          ol: ({ children }) => (
+            <ol className="list-decimal space-y-1.5 pl-5 text-zinc-200">
+              {children}
+            </ol>
+          ),
+          li: ({ children }) => <li className="leading-relaxed">{children}</li>,
+          strong: ({ children }) => (
+            <strong className="font-semibold text-zinc-100">{children}</strong>
+          ),
+          code: ({ children }) => (
+            <code className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-violet-300">
+              {children}
+            </code>
+          ),
+          a: ({ href, children }) => {
+            if (href?.startsWith("#cite-")) {
+              const badgeIndex = Number(href.slice("#cite-".length));
+              const citation = citations.find((c) => c.index === badgeIndex);
+              if (!citation) {
+                return <span>[{badgeIndex}]</span>;
+              }
+              const isActive =
+                activeCitation?.chunk_id === citation.chunk_id &&
+                activeCitation?.index === citation.index;
 
-        const isActive =
-          activeCitation?.chunk_id === citation.chunk_id &&
-          activeCitation?.index === citation.index;
-
-        return (
-          <button
-            key={idx}
-            type="button"
-            onClick={() => onSelectCitation(citation)}
-            title={`${citation.filename} · Page ${citation.page_number}`}
-            className={`mx-0.5 inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 text-xs font-semibold transition ${
-              isActive
-                ? "bg-emerald-500 text-zinc-950 ring-2 ring-emerald-300"
-                : "bg-violet-500/20 text-violet-300 ring-1 ring-violet-500/40 hover:bg-violet-500/35"
-            }`}
-          >
-            [{badgeIndex}]
-          </button>
-        );
-      })}
-    </p>
+              return (
+                <button
+                  type="button"
+                  onClick={() => onSelectCitation(citation)}
+                  title={`${citation.filename} · Page ${citation.page_number}`}
+                  className={`mx-0.5 inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 text-xs font-semibold transition ${
+                    isActive
+                      ? "bg-emerald-500 text-zinc-950 ring-2 ring-emerald-300"
+                      : "bg-violet-500/20 text-violet-300 ring-1 ring-violet-500/40 hover:bg-violet-500/35"
+                  }`}
+                >
+                  [{badgeIndex}]
+                </button>
+              );
+            }
+            return (
+              <a
+                href={href}
+                target="_blank"
+                rel="noreferrer"
+                className="text-violet-400 underline hover:text-violet-300"
+              >
+                {children}
+              </a>
+            );
+          },
+        }}
+      >
+        {formattedAnswer}
+      </ReactMarkdown>
+    </div>
   );
 }
 
@@ -73,6 +130,11 @@ export function ChatPanel({
   onSelectCitation,
 }: ChatPanelProps) {
   const [question, setQuestion] = useState("");
+  const bottomRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages.length, isAsking]);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -164,6 +226,7 @@ export function ChatPanel({
             Running hybrid RRF search &amp; generating cited answer...
           </div>
         )}
+        <div ref={bottomRef} />
       </div>
 
       <form
