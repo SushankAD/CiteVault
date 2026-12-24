@@ -1,5 +1,7 @@
 # CiteVault
 
+**Live Demo:** https://frontend-production-dfd86461.up.railway.app · **API Docs:** https://backend-production-b5864cd1.up.railway.app/docs
+
 [![CI](https://github.com/SushankAD/CiteVault/actions/workflows/ci.yml/badge.svg)](https://github.com/SushankAD/CiteVault/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.168-009688?logo=fastapi&logoColor=white)
