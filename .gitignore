@@ -1,6 +1,10 @@
 # OS
 .DS_Store
 
+# IDE / Local Study Notes
+.github/modernize/
+citevault_build_learning_plan.md
+
 # Python
 __pycache__/
 *.py[cod]
