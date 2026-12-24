@@ -3,6 +3,7 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
+from openai import OpenAIError
 
 from app.api import qa as qa_api
 from app.api import search as search_api
@@ -101,3 +102,16 @@ def test_ask_returns_503_when_llm_not_configured(
     response = client.post("/api/ask", json={"question": "What is RRF?"})
     assert response.status_code == 503
     assert "LLM_API_KEY" in response.json()["detail"]
+
+
+def test_ask_returns_502_on_llm_provider_error(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def _raise_provider_error(db, question: str, top_k: int = 5):
+        raise OpenAIError("upstream timeout")
+
+    monkeypatch.setattr(qa_api, "answer_question", _raise_provider_error)
+
+    response = client.post("/api/ask", json={"question": "What is RRF?"})
+    assert response.status_code == 502
+    assert "LLM provider error" in response.json()["detail"]
