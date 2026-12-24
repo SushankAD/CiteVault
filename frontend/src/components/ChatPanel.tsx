@@ -1,10 +1,16 @@
-import { Loader2, MessageSquareText, Send } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Loader2, MessageSquareText, Send, Sparkles, X } from "lucide-react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
 import remarkMath from "remark-math";
 
-import type { AskResponse, Citation } from "../types/api";
+import type { AskResponse, Citation, DocumentListItem } from "../types/api";
 
 export interface ChatMessage extends AskResponse {
   id: string;
@@ -13,9 +19,11 @@ export interface ChatMessage extends AskResponse {
 interface ChatPanelProps {
   messages: ChatMessage[];
   activeCitation: Citation | null;
+  selectedDocument: DocumentListItem | null;
   isAsking: boolean;
   onAsk: (question: string) => Promise<void>;
-  onSelectCitation: (citation: Citation) => void;
+  onSelectCitation: (citation: Citation, messageCitations: Citation[]) => void;
+  onClearDocumentScope: () => void;
 }
 
 function formatAnswerWithCitationLinks(
@@ -47,7 +55,7 @@ function AnswerWithBadges({
   answer: string;
   citations: Citation[];
   activeCitation: Citation | null;
-  onSelectCitation: (citation: Citation) => void;
+  onSelectCitation: (citation: Citation, messageCitations: Citation[]) => void;
 }) {
   const formattedAnswer = formatAnswerWithCitationLinks(answer, citations);
 
@@ -72,11 +80,23 @@ function AnswerWithBadges({
           strong: ({ children }) => (
             <strong className="font-semibold text-zinc-100">{children}</strong>
           ),
-          code: ({ children }) => (
-            <code className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-violet-300">
+          pre: ({ children }) => (
+            <pre className="my-2 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-zinc-200">
               {children}
-            </code>
+            </pre>
           ),
+          code: ({ children, className }) => {
+            const isBlock = Boolean(className);
+            return isBlock ? (
+              <code className="font-mono text-xs text-emerald-300">
+                {children}
+              </code>
+            ) : (
+              <code className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-violet-300">
+                {children}
+              </code>
+            );
+          },
           a: ({ href, children }) => {
             if (href?.startsWith("#cite-")) {
               const badgeIndex = Number(href.slice("#cite-".length));
@@ -91,7 +111,7 @@ function AnswerWithBadges({
               return (
                 <button
                   type="button"
-                  onClick={() => onSelectCitation(citation)}
+                  onClick={() => onSelectCitation(citation, citations)}
                   title={`${citation.filename} · Page ${citation.page_number}`}
                   className={`mx-0.5 inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 text-xs font-semibold transition ${
                     isActive
@@ -125,9 +145,11 @@ function AnswerWithBadges({
 export function ChatPanel({
   messages,
   activeCitation,
+  selectedDocument,
   isAsking,
   onAsk,
   onSelectCitation,
+  onClearDocumentScope,
 }: ChatPanelProps) {
   const [question, setQuestion] = useState("");
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -136,8 +158,7 @@ export function ChatPanel({
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages.length, isAsking]);
 
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submitQuestion = async () => {
     const trimmed = question.trim();
     if (!trimmed || isAsking) {
       return;
@@ -146,17 +167,36 @@ export function ChatPanel({
     await onAsk(trimmed);
   };
 
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    await submitQuestion();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      void submitQuestion();
+    }
+  };
+
   return (
-    <main className="flex h-full min-h-[420px] flex-col bg-zinc-950/60">
-      <header className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+    <main className="flex h-full min-h-[420px] flex-col bg-[#0b0f17]">
+      <header className="flex items-center justify-between border-b border-zinc-800/80 px-5 py-3">
         <div>
-          <h2 className="text-sm font-semibold text-zinc-100">
-            Grounded Q&amp;A
+          <h2 className="text-xs font-semibold tracking-wider text-zinc-200 uppercase">
+            Hybrid-Search Q&amp;A
           </h2>
-          <p className="text-xs text-zinc-400">
-            Every claim is backed by hybrid search citations you can verify.
+          <p className="mt-0.5 text-[11px] text-zinc-400">
+            pgvector Cosine + PostgreSQL tsvector merged via Reciprocal Rank
+            Fusion
           </p>
         </div>
+        {messages.at(-1)?.model && (
+          <span className="hidden items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-1 text-[11px] text-zinc-300 ring-1 ring-zinc-800 sm:inline-flex">
+            <Sparkles className="h-3 w-3 text-violet-400" />
+            {messages.at(-1)?.model}
+          </span>
+        )}
       </header>
 
       <div className="flex-1 space-y-5 overflow-y-auto p-5">
@@ -169,21 +209,20 @@ export function ChatPanel({
               Ask a question across your PDFs
             </h3>
             <p className="mt-1 max-w-md text-xs text-zinc-500">
-              CiteVault runs semantic vector search + PostgreSQL full-text
-              keyword search, merges rankings with RRF, and cites every source
-              inline.
+              Click any inline citation badge to preview the full PDF page and
+              highlighted source paragraph on the right.
             </p>
           </div>
         ) : (
           messages.map((msg) => (
             <div key={msg.id} className="space-y-3">
               <div className="flex justify-end">
-                <div className="max-w-[85%] rounded-xl bg-violet-600/20 px-4 py-2.5 text-sm text-zinc-100 ring-1 ring-violet-500/30">
+                <div className="max-w-[85%] rounded-xl bg-violet-600/20 px-4 py-2.5 text-sm text-zinc-100 ring-1 ring-violet-500/35">
                   {msg.question}
                 </div>
               </div>
 
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-4">
+              <div className="rounded-xl border border-zinc-800/90 bg-[#111622] p-4 shadow-sm">
                 <AnswerWithBadges
                   answer={msg.answer}
                   citations={msg.citations}
@@ -192,27 +231,37 @@ export function ChatPanel({
                 />
 
                 {msg.citations.length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-zinc-800/80 pt-3">
-                    {msg.citations.map((citation) => {
-                      const isActive =
-                        activeCitation?.chunk_id === citation.chunk_id &&
-                        activeCitation?.index === citation.index;
-                      return (
-                        <button
-                          key={`${msg.id}-${citation.index}`}
-                          type="button"
-                          onClick={() => onSelectCitation(citation)}
-                          className={`cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition ${
-                            isActive
-                              ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50"
-                              : "bg-zinc-800/80 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
-                          }`}
-                        >
-                          [{citation.index}] {citation.filename} · p.{" "}
-                          {citation.page_number}
-                        </button>
-                      );
-                    })}
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-3">
+                    <div className="flex flex-wrap gap-1.5">
+                      {msg.citations.map((citation) => {
+                        const isActive =
+                          activeCitation?.chunk_id === citation.chunk_id &&
+                          activeCitation?.index === citation.index;
+                        return (
+                          <button
+                            key={`${msg.id}-${citation.index}`}
+                            type="button"
+                            onClick={() =>
+                              onSelectCitation(citation, msg.citations)
+                            }
+                            className={`cursor-pointer rounded-md px-2 py-1 text-[11px] font-medium transition ${
+                              isActive
+                                ? "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/50"
+                                : "bg-zinc-900 text-zinc-400 ring-1 ring-zinc-800 hover:bg-zinc-800 hover:text-zinc-200"
+                            }`}
+                          >
+                            [{citation.index}] {citation.filename} (p.{" "}
+                            {citation.page_number}, para{" "}
+                            {citation.paragraph_index})
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {msg.latency_ms !== null && (
+                      <span className="font-mono text-[10px] text-zinc-500">
+                        {msg.latency_ms}ms
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -231,25 +280,52 @@ export function ChatPanel({
 
       <form
         onSubmit={handleSubmit}
-        className="border-t border-zinc-800 bg-zinc-950 p-4"
+        className="border-t border-zinc-800/80 bg-[#0d1117] p-4"
       >
-        <div className="flex gap-2">
-          <input
-            type="text"
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-2.5 focus-within:border-violet-500/70">
+          <textarea
+            rows={2}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask a question about your uploaded PDFs..."
+            onKeyDown={handleKeyDown}
+            placeholder="Ask about your documents... (Shift+Enter for newline)"
             disabled={isAsking}
-            className="flex-1 rounded-lg border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 focus:border-violet-500 focus:outline-none disabled:opacity-60"
+            className="w-full resize-none bg-transparent px-1.5 py-1 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none disabled:opacity-60"
           />
-          <button
-            type="submit"
-            disabled={isAsking || !question.trim()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-violet-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Send className="h-4 w-4" />
-            Ask
-          </button>
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-900 pt-2">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="rounded bg-zinc-900 px-2 py-0.5 text-zinc-400 ring-1 ring-zinc-800">
+                RRF Hybrid
+              </span>
+              {selectedDocument ? (
+                <span className="inline-flex items-center gap-1 rounded bg-violet-500/15 px-2 py-0.5 text-violet-300 ring-1 ring-violet-500/30">
+                  Context: {selectedDocument.filename}
+                  <button
+                    type="button"
+                    onClick={onClearDocumentScope}
+                    className="cursor-pointer rounded hover:text-white"
+                    aria-label="Clear document filter"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ) : (
+                <span className="rounded bg-zinc-900 px-2 py-0.5 text-zinc-400 ring-1 ring-zinc-800">
+                  Context: All Documents
+                </span>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isAsking || !question.trim()}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Send className="h-3.5 w-3.5" />
+              Send
+            </button>
+          </div>
         </div>
       </form>
     </main>

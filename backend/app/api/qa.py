@@ -18,7 +18,12 @@ def ask_question(
 ) -> AskResponse:
     """Answer a question using hybrid search and grounded inline citations."""
     try:
-        return answer_question(db, question=payload.question, top_k=payload.top_k)
+        return answer_question(
+            db,
+            question=payload.question,
+            top_k=payload.top_k,
+            document_id=payload.document_id,
+        )
     except LLMNotConfiguredError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

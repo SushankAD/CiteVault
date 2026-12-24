@@ -8,6 +8,7 @@ class AskRequest(BaseModel):
 
     question: str = Field(..., min_length=1, max_length=1000)
     top_k: int = Field(default=5, ge=1, le=10)
+    document_id: uuid.UUID | None = None
 
     @field_validator("question")
     @classmethod
@@ -30,6 +31,9 @@ class Citation(BaseModel):
     paragraph_index: int
     content: str
     rrf_score: float
+    similarity: float | None = None
+    vector_rank: int | None = None
+    keyword_rank: int | None = None
 
 
 class AskResponse(BaseModel):
@@ -38,3 +42,5 @@ class AskResponse(BaseModel):
     question: str
     answer: str
     citations: list[Citation]
+    model: str | None = None
+    latency_ms: int | None = None

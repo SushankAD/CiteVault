@@ -36,10 +36,14 @@ class SearchResult:
     rrf_score: float
     vector_rank: int | None = None
     keyword_rank: int | None = None
+    similarity: float | None = None
 
 
 def vector_search(
-    db: Session, query_embedding: list[float], top_k: int = 5
+    db: Session,
+    query_embedding: list[float],
+    top_k: int = 5,
+    document_id: uuid.UUID | None = None,
 ) -> list[RankedChunk]:
     """Retrieve top_k chunks ordered by pgvector cosine similarity."""
     if top_k <= 0 or not query_embedding:
@@ -58,9 +62,10 @@ def vector_search(
         )
         .join(Document, Chunk.document_id == Document.id)
         .where(Chunk.embedding.is_not(None))
-        .order_by(distance.asc())
-        .limit(top_k)
     )
+    if document_id is not None:
+        stmt = stmt.where(Chunk.document_id == document_id)
+    stmt = stmt.order_by(distance.asc()).limit(top_k)
 
     rows = db.execute(stmt).all()
     return [
@@ -78,7 +83,10 @@ def vector_search(
 
 
 def keyword_search(
-    db: Session, query_text: str, top_k: int = 5
+    db: Session,
+    query_text: str,
+    top_k: int = 5,
+    document_id: uuid.UUID | None = None,
 ) -> list[RankedChunk]:
     """Retrieve top_k chunks matching PostgreSQL full-text search ranked by ts_rank."""
     cleaned_query = query_text.strip()
@@ -100,9 +108,12 @@ def keyword_search(
         .join(Document, Chunk.document_id == Document.id)
         .where(Chunk.search_tsv.is_not(None))
         .where(Chunk.search_tsv.op("@@")(ts_query))
-        .order_by(rank.desc(), Chunk.page_number.asc(), Chunk.paragraph_index.asc())
-        .limit(top_k)
     )
+    if document_id is not None:
+        stmt = stmt.where(Chunk.document_id == document_id)
+    stmt = stmt.order_by(
+        rank.desc(), Chunk.page_number.asc(), Chunk.paragraph_index.asc()
+    ).limit(top_k)
 
     rows = db.execute(stmt).all()
     return [
@@ -133,10 +144,12 @@ def compute_rrf_scores(
     rrf_scores: dict[uuid.UUID, float] = {}
     vector_ranks: dict[uuid.UUID, int] = {}
     keyword_ranks: dict[uuid.UUID, int] = {}
+    vector_similarities: dict[uuid.UUID, float] = {}
 
     for rank, item in enumerate(vector_results, start=1):
         candidates[item.chunk_id] = item
         vector_ranks[item.chunk_id] = rank
+        vector_similarities[item.chunk_id] = item.score
         rrf_scores[item.chunk_id] = rrf_scores.get(item.chunk_id, 0.0) + 1.0 / (
             rrf_k + rank
         )
@@ -169,6 +182,7 @@ def compute_rrf_scores(
             rrf_score=rrf_scores[cid],
             vector_rank=vector_ranks.get(cid),
             keyword_rank=keyword_ranks.get(cid),
+            similarity=vector_similarities.get(cid),
         )
         for cid in sorted_ids[:top_k]
     ]
@@ -179,6 +193,7 @@ def hybrid_search_rrf(
     query_text: str,
     top_k: int = 5,
     rrf_k: int = DEFAULT_RRF_K,
+    document_id: uuid.UUID | None = None,
 ) -> list[SearchResult]:
     """Run semantic vector search + full-text keyword search and fuse with RRF."""
     cleaned_query = query_text.strip()
@@ -188,8 +203,12 @@ def hybrid_search_rrf(
     candidate_k = max(top_k * 3, 20)
     query_embedding = embed_query(cleaned_query)
 
-    vector_results = vector_search(db, query_embedding, top_k=candidate_k)
-    keyword_results = keyword_search(db, cleaned_query, top_k=candidate_k)
+    vector_results = vector_search(
+        db, query_embedding, top_k=candidate_k, document_id=document_id
+    )
+    keyword_results = keyword_search(
+        db, cleaned_query, top_k=candidate_k, document_id=document_id
+    )
 
     return compute_rrf_scores(
         vector_results=vector_results,

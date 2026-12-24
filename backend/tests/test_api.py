@@ -16,6 +16,9 @@ from app.services.search import SearchResult
 class _DummySession:
     """Minimal session stub so FastAPI tests run without a live database."""
 
+    def get(self, model, key):
+        return None
+
     def rollback(self) -> None:
         pass
 
@@ -76,7 +79,7 @@ def test_search_endpoint_returns_rrf_results_and_validates_blank(
     monkeypatch.setattr(
         search_api,
         "hybrid_search_rrf",
-        lambda db, query_text, top_k=5: [fake_result],
+        lambda db, query_text, top_k=5, document_id=None: [fake_result],
     )
 
     ok_resp = client.post("/api/search", json={"query": "RRF", "top_k": 3})
@@ -94,7 +97,7 @@ def test_search_endpoint_returns_rrf_results_and_validates_blank(
 def test_ask_returns_503_when_llm_not_configured(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def _raise_not_configured(db, question: str, top_k: int = 5):
+    def _raise_not_configured(db, question: str, top_k: int = 5, document_id=None):
         raise LLMNotConfiguredError("LLM_API_KEY is not configured.")
 
     monkeypatch.setattr(qa_api, "answer_question", _raise_not_configured)
@@ -107,7 +110,7 @@ def test_ask_returns_503_when_llm_not_configured(
 def test_ask_returns_502_on_llm_provider_error(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def _raise_provider_error(db, question: str, top_k: int = 5):
+    def _raise_provider_error(db, question: str, top_k: int = 5, document_id=None):
         raise OpenAIError("upstream timeout")
 
     monkeypatch.setattr(qa_api, "answer_question", _raise_provider_error)
@@ -115,3 +118,12 @@ def test_ask_returns_502_on_llm_provider_error(
     response = client.post("/api/ask", json={"question": "What is RRF?"})
     assert response.status_code == 502
     assert "LLM provider error" in response.json()["detail"]
+
+
+def test_missing_document_page_and_delete_return_404(client: TestClient) -> None:
+    missing_id = uuid.uuid4()
+    page_resp = client.get(f"/api/documents/{missing_id}/pages/1")
+    assert page_resp.status_code == 404
+
+    del_resp = client.delete(f"/api/documents/{missing_id}")
+    assert del_resp.status_code == 404

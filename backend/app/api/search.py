@@ -16,7 +16,12 @@ def search_documents(
     db: Annotated[Session, Depends(get_db)],
 ) -> SearchResponse:
     """Run hybrid semantic + keyword search merged via Reciprocal Rank Fusion."""
-    results = hybrid_search_rrf(db, query_text=payload.query, top_k=payload.top_k)
+    results = hybrid_search_rrf(
+        db,
+        query_text=payload.query,
+        top_k=payload.top_k,
+        document_id=payload.document_id,
+    )
     return SearchResponse(
         query=payload.query,
         results=[SearchResultItem.model_validate(item) for item in results],

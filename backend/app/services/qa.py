@@ -1,3 +1,6 @@
+import time
+import uuid
+
 from openai import OpenAI
 from sqlalchemy.orm import Session
 
@@ -32,6 +35,9 @@ def build_citations(results: list[SearchResult]) -> list[Citation]:
             paragraph_index=item.paragraph_index,
             content=item.content,
             rrf_score=item.rrf_score,
+            similarity=item.similarity,
+            vector_rank=item.vector_rank,
+            keyword_rank=item.keyword_rank,
         )
         for idx, item in enumerate(results, start=1)
     ]
@@ -83,16 +89,34 @@ def generate_answer(question: str, citations: list[Citation]) -> str:
     return (completion.choices[0].message.content or "").strip()
 
 
-def answer_question(db: Session, question: str, top_k: int = 5) -> AskResponse:
+def answer_question(
+    db: Session,
+    question: str,
+    top_k: int = 5,
+    document_id: uuid.UUID | None = None,
+) -> AskResponse:
     """Retrieve top_k hybrid chunks and generate a grounded cited answer."""
-    results = hybrid_search_rrf(db, query_text=question, top_k=top_k)
+    started = time.perf_counter()
+    results = hybrid_search_rrf(
+        db, query_text=question, top_k=top_k, document_id=document_id
+    )
     if not results:
+        elapsed_ms = int((time.perf_counter() - started) * 1000)
         return AskResponse(
             question=question,
             answer="I couldn't find any relevant information in the uploaded documents.",
             citations=[],
+            model=settings.llm_model,
+            latency_ms=elapsed_ms,
         )
 
     citations = build_citations(results)
     answer = generate_answer(question, citations)
-    return AskResponse(question=question, answer=answer, citations=citations)
+    elapsed_ms = int((time.perf_counter() - started) * 1000)
+    return AskResponse(
+        question=question,
+        answer=answer,
+        citations=citations,
+        model=settings.llm_model,
+        latency_ms=elapsed_ms,
+    )

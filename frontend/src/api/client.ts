@@ -2,11 +2,12 @@ import type {
   AskRequest,
   AskResponse,
   DocumentListItem,
+  DocumentPageResponse,
   DocumentUploadResponse,
   EvalRunResponse,
 } from "../types/api";
 
-const API_BASE_URL = (
+export const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8000"
 ).replace(/\/$/, "");
 
@@ -24,7 +25,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     }
     throw new Error(message);
   }
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
+}
+
+export function checkHealth(): Promise<{ status: string }> {
+  return request<{ status: string }>("/health");
 }
 
 export function listDocuments(): Promise<DocumentListItem[]> {
@@ -38,6 +46,21 @@ export function uploadDocument(file: File): Promise<DocumentUploadResponse> {
     method: "POST",
     body: formData,
   });
+}
+
+export function deleteDocument(documentId: string): Promise<void> {
+  return request<void>(`/api/documents/${documentId}`, {
+    method: "DELETE",
+  });
+}
+
+export function getDocumentPage(
+  documentId: string,
+  pageNumber: number,
+): Promise<DocumentPageResponse> {
+  return request<DocumentPageResponse>(
+    `/api/documents/${documentId}/pages/${pageNumber}`,
+  );
 }
 
 export function askQuestion(payload: AskRequest): Promise<AskResponse> {

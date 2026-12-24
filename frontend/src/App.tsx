@@ -1,8 +1,18 @@
-import { AlertCircle, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  ExternalLink,
+  Loader2,
+  ShieldCheck,
+  Upload,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import {
+  API_BASE_URL,
   askQuestion,
+  checkHealth,
+  deleteDocument,
   getLatestEval,
   listDocuments,
   uploadDocument,
@@ -18,24 +28,37 @@ import type {
 
 export function App() {
   const [documents, setDocuments] = useState<DocumentListItem[]>([]);
+  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(
+    null,
+  );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
+  const [activeMessageCitations, setActiveMessageCitations] = useState<
+    Citation[]
+  >([]);
   const [latestEval, setLatestEval] = useState<EvalRunResponse | null>(null);
+  const [isConnected, setIsConnected] = useState<boolean | null>(null);
   const [isLoadingDocs, setIsLoadingDocs] = useState(true);
   const [isUploading, setIsUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isAsking, setIsAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const loadInitial = async () => {
       try {
-        const [docs, evalRun] = await Promise.all([
+        const [health, docs, evalRun] = await Promise.all([
+          checkHealth().catch(() => null),
           listDocuments(),
           getLatestEval(),
         ]);
+        setIsConnected(health?.status === "ok");
         setDocuments(docs);
         setLatestEval(evalRun);
       } catch (err) {
+        setIsConnected(false);
         setError(
           err instanceof Error ? err.message : "Failed to load initial data.",
         );
@@ -46,7 +69,12 @@ export function App() {
     void loadInitial();
   }, []);
 
-  const handleUpload = async (file: File) => {
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) {
+      return;
+    }
     setError(null);
     setIsUploading(true);
     try {
@@ -59,11 +87,37 @@ export function App() {
     }
   };
 
+  const handleDeleteDocument = async (doc: DocumentListItem) => {
+    setError(null);
+    setDeletingId(doc.id);
+    try {
+      await deleteDocument(doc.id);
+      setDocuments((prev) => prev.filter((item) => item.id !== doc.id));
+      if (selectedDocumentId === doc.id) {
+        setSelectedDocumentId(null);
+      }
+      if (activeCitation?.document_id === doc.id) {
+        setActiveCitation(null);
+        setActiveMessageCitations([]);
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Failed to delete document.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const handleAsk = async (question: string) => {
     setError(null);
     setIsAsking(true);
     try {
-      const response = await askQuestion({ question, top_k: 5 });
+      const response = await askQuestion({
+        question,
+        top_k: 5,
+        document_id: selectedDocumentId ?? undefined,
+      });
       const newMessage: ChatMessage = {
         ...response,
         id: crypto.randomUUID(),
@@ -71,6 +125,7 @@ export function App() {
       setMessages((prev) => [...prev, newMessage]);
       if (response.citations.length > 0) {
         setActiveCitation(response.citations[0]);
+        setActiveMessageCitations(response.citations);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to answer query.");
@@ -79,10 +134,90 @@ export function App() {
     }
   };
 
+  const handleSelectCitation = (
+    citation: Citation,
+    messageCitations: Citation[],
+  ) => {
+    setActiveCitation(citation);
+    setActiveMessageCitations(messageCitations);
+  };
+
+  const selectedDocument =
+    documents.find((d) => d.id === selectedDocumentId) ?? null;
+
   return (
-    <div className="flex h-screen flex-col bg-zinc-950 text-zinc-100">
+    <div className="flex h-screen flex-col bg-[#0b0f17] text-zinc-100">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 bg-[#0d1117] px-4 py-2.5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-500/15 text-violet-400 ring-1 ring-violet-500/30">
+            <ShieldCheck className="h-4 w-4" />
+          </div>
+          <div>
+            <h1 className="text-sm font-semibold tracking-tight text-zinc-100">
+              CiteVault
+            </h1>
+            <p className="text-[11px] text-zinc-400">
+              Hybrid-Search Document Q&amp;A Engine
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 sm:inline-flex ${
+              isConnected
+                ? "bg-emerald-500/10 text-emerald-300 ring-emerald-500/30"
+                : "bg-zinc-900 text-zinc-400 ring-zinc-800"
+            }`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isConnected ? "bg-emerald-400" : "bg-zinc-500"
+              }`}
+            />
+            {isConnected ? "pgvector: Connected" : "Checking DB..."}
+          </span>
+
+          <a
+            href={`${API_BASE_URL}/docs`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+          >
+            API Docs
+            <ExternalLink className="h-3 w-3" />
+          </a>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,application/pdf"
+            onChange={handleFileChange}
+            className="hidden"
+          />
+          <button
+            type="button"
+            disabled={isUploading}
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {isUploading ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Indexing...
+              </>
+            ) : (
+              <>
+                <Upload className="h-3.5 w-3.5" />
+                Upload PDF
+              </>
+            )}
+          </button>
+        </div>
+      </header>
+
       {error && (
-        <div className="flex items-center justify-between border-b border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-300">
+        <div className="flex items-center justify-between border-b border-red-500/30 bg-red-500/10 px-4 py-2 text-xs text-red-300">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
@@ -98,21 +233,30 @@ export function App() {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_340px]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_380px]">
         <DocumentSidebar
           documents={documents}
+          selectedDocumentId={selectedDocumentId}
           isLoading={isLoadingDocs}
-          isUploading={isUploading}
-          onUpload={handleUpload}
+          deletingId={deletingId}
+          onSelectDocument={setSelectedDocumentId}
+          onDeleteDocument={handleDeleteDocument}
         />
         <ChatPanel
           messages={messages}
           activeCitation={activeCitation}
+          selectedDocument={selectedDocument}
           isAsking={isAsking}
           onAsk={handleAsk}
-          onSelectCitation={setActiveCitation}
+          onSelectCitation={handleSelectCitation}
+          onClearDocumentScope={() => setSelectedDocumentId(null)}
         />
-        <SourceViewer activeCitation={activeCitation} latestEval={latestEval} />
+        <SourceViewer
+          activeCitation={activeCitation}
+          activeMessageCitations={activeMessageCitations}
+          lastLatencyMs={messages.at(-1)?.latency_ms ?? null}
+          latestEval={latestEval}
+        />
       </div>
     </div>
   );

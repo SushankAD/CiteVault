@@ -1,14 +1,28 @@
+import uuid
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Response,
+    UploadFile,
+    status,
+)
 from pypdf.errors import PdfReadError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Chunk, Document
 from app.db.session import get_db
-from app.schemas.document import DocumentListItem, DocumentUploadResponse
+from app.schemas.document import (
+    DocumentListItem,
+    DocumentPageResponse,
+    DocumentUploadResponse,
+    PageParagraph,
+)
 from app.services.embeddings import embed_texts
 from app.services.pdf_parser import parse_pdf
 
@@ -21,9 +35,87 @@ MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
 def list_documents(
     db: Annotated[Session, Depends(get_db)],
 ) -> list[DocumentListItem]:
-    """List uploaded documents ordered newest-first."""
-    docs = db.scalars(select(Document).order_by(Document.created_at.desc())).all()
-    return [DocumentListItem.model_validate(doc) for doc in docs]
+    """List uploaded documents with chunk counts ordered newest-first."""
+    stmt = (
+        select(
+            Document.id,
+            Document.filename,
+            Document.page_count,
+            Document.created_at,
+            func.count(Chunk.id).label("chunk_count"),
+        )
+        .outerjoin(Chunk, Chunk.document_id == Document.id)
+        .group_by(Document.id)
+        .order_by(Document.created_at.desc())
+    )
+    rows = db.execute(stmt).all()
+    return [
+        DocumentListItem(
+            id=row.id,
+            filename=row.filename,
+            page_count=row.page_count,
+            chunk_count=int(row.chunk_count),
+            created_at=row.created_at,
+        )
+        for row in rows
+    ]
+
+
+@router.get(
+    "/{document_id}/pages/{page_number}",
+    response_model=DocumentPageResponse,
+)
+def get_document_page(
+    document_id: uuid.UUID,
+    page_number: int,
+    db: Annotated[Session, Depends(get_db)],
+) -> DocumentPageResponse:
+    """Return all ordered paragraphs for a specific PDF page."""
+    document = db.get(Document, document_id)
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+    if page_number < 1 or page_number > document.page_count:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Page number out of range.",
+        )
+
+    chunks = db.scalars(
+        select(Chunk)
+        .where(Chunk.document_id == document_id, Chunk.page_number == page_number)
+        .order_by(Chunk.paragraph_index.asc())
+    ).all()
+
+    return DocumentPageResponse(
+        document_id=document.id,
+        filename=document.filename,
+        page_number=page_number,
+        page_count=document.page_count,
+        paragraphs=[
+            PageParagraph(paragraph_index=c.paragraph_index, content=c.content)
+            for c in chunks
+        ],
+    )
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_document(
+    document_id: uuid.UUID,
+    db: Annotated[Session, Depends(get_db)],
+) -> Response:
+    """Delete a document and cascade-delete all its chunks."""
+    document = db.get(Document, document_id)
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document not found.",
+        )
+    db.delete(document)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(
