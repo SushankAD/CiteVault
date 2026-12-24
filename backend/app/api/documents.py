@@ -2,11 +2,13 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pypdf.errors import PdfReadError
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.db.models import Chunk, Document
 from app.db.session import get_db
 from app.schemas.document import DocumentUploadResponse
+from app.services.embeddings import embed_texts
 from app.services.pdf_parser import parse_pdf
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
@@ -58,6 +60,8 @@ async def upload_document(
             detail="No extractable text found in PDF.",
         )
 
+    embeddings = embed_texts([chunk.content for chunk in parsed.chunks])
+
     document = Document(filename=filename, page_count=parsed.page_count)
     try:
         db.add(document)
@@ -69,8 +73,10 @@ async def upload_document(
                 page_number=chunk.page_number,
                 paragraph_index=chunk.paragraph_index,
                 content=chunk.content,
+                embedding=embedding,
+                search_tsv=func.to_tsvector("english", chunk.content),
             )
-            for chunk in parsed.chunks
+            for chunk, embedding in zip(parsed.chunks, embeddings, strict=True)
         ]
         db.add_all(chunk_rows)
         db.commit()

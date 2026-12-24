@@ -7,3 +7,4 @@ alembic
 pypdf
 python-multipart
 pydantic-settings
+sentence-transformers
