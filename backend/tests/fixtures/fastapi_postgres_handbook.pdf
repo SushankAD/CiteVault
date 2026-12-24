@@ -1,0 +1,78 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R] /Count 4 >> endobj
+3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+5 0 obj << /Length 438 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(FastAPI Dependency Injection and Request Lifecycle) Tj
+0 -18 Td
+(FastAPI uses Depends\(\) to inject shared resources such as database sessions into route handlers.) Tj
+0 -18 Td
+(Our get_db generator opens a SQLAlchemy SessionLocal instance before the endpoint runs and closes it in a finally block.) Tj
+0 -18 Td
+(Using pool_pre_ping=True prevents stale TCP socket errors after PostgreSQL container restarts.) Tj
+ET
+endstream endobj
+6 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 7 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+7 0 obj << /Length 432 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(Pydantic v2 Validation and HTTP Status Codes) Tj
+0 -18 Td
+(FastAPI validates JSON payloads automatically with Pydantic v2 before executing route logic.) Tj
+0 -18 Td
+(When a request field fails schema constraints such as a blank query string, FastAPI returns 422 Unprocessable Entity.) Tj
+0 -18 Td
+(Business rule errors like uploading a non-PDF file or exceeding the 20 MB limit return 400 Bad Request.) Tj
+ET
+endstream endobj
+8 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 9 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+9 0 obj << /Length 401 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(PostgreSQL Connection Pooling and Error Codes) Tj
+0 -18 Td
+(Under high concurrency, exhausting the SQLAlchemy connection pool raises error code ERR-POOL-4012.) Tj
+0 -18 Td
+(To mitigate ERR-POOL-4012, configure pool_size=10, max_overflow=20, and keep transactions short.) Tj
+0 -18 Td
+(Never hold an open database transaction while waiting on slow external LLM HTTP calls.) Tj
+ET
+endstream endobj
+10 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 11 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+11 0 obj << /Length 445 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(Schema Evolution with Alembic Migrations) Tj
+0 -18 Td
+(Production teams avoid Base.metadata.create_all\(\) because it cannot safely evolve existing tables with live rows.) Tj
+0 -18 Td
+(Alembic tracks schema history as versioned migration scripts applied sequentially with alembic upgrade head.) Tj
+0 -18 Td
+(Enabling pgvector requires executing CREATE EXTENSION IF NOT EXISTS vector before creating vector columns.) Tj
+ET
+endstream endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000134 00000 n 
+0000000204 00000 n 
+0000000330 00000 n 
+0000000819 00000 n 
+0000000945 00000 n 
+0000001428 00000 n 
+0000001554 00000 n 
+0000002006 00000 n 
+0000002134 00000 n 
+trailer << /Size 12 /Root 1 0 R >>
+startxref
+2631
+%%EOF

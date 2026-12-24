@@ -14,3 +14,14 @@ class DocumentUploadResponse(BaseModel):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class DocumentListItem(BaseModel):
+    """Document summary returned by GET /api/documents."""
+
+    id: uuid.UUID
+    filename: str
+    page_count: int
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)

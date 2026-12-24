@@ -1,0 +1,78 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R] /Count 4 >> endobj
+3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+5 0 obj << /Length 431 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(Document Chunking and Source Coordinates) Tj
+0 -18 Td
+(Embedding an entire 100-page PDF into one vector dilutes meaning across unrelated chapters.) Tj
+0 -18 Td
+(Splitting documents at blank-line paragraph boundaries with a 1200-character cap keeps each chunk focused on one idea.) Tj
+0 -18 Td
+(Storing page_number and paragraph_index on every chunk lets the verification UI highlight exact citations.) Tj
+ET
+endstream endobj
+6 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 7 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+7 0 obj << /Length 464 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(Grounded Generation and Citation Formatting) Tj
+0 -18 Td
+(To prevent hallucinations, retrieved chunks are injected into the prompt with bracketed markers [1], [2], and [3].) Tj
+0 -18 Td
+(The system prompt instructs the model to rely exclusively on the provided excerpts and admit when context is missing.) Tj
+0 -18 Td
+(Returning structured Citation objects alongside the answer string decouples UI badge rendering from raw LLM prose.) Tj
+ET
+endstream endobj
+8 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 9 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+9 0 obj << /Length 427 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(Measuring Retrieval Coverage with Recall@5) Tj
+0 -18 Td
+(Automated retrieval evaluations turn subjective search tuning into reproducible regression checks.) Tj
+0 -18 Td
+(Recall@5 measures the fraction of benchmark questions whose ground-truth source page appears inside the top 5 results.) Tj
+0 -18 Td
+(Our CI quality gate requires Recall@5 to stay at or above 0.80 across the evaluation dataset.) Tj
+ET
+endstream endobj
+10 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 11 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+11 0 obj << /Length 439 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(Ranking Precision with Mean Reciprocal Rank \(MRR\)) Tj
+0 -18 Td
+(While Recall@5 checks whether the right page appeared anywhere in the top five, MRR rewards ranking it first.) Tj
+0 -18 Td
+(Reciprocal rank equals 1.0 for rank 1, 0.5 for rank 2, 0.2 for rank 5, and 0.0 when missed.) Tj
+0 -18 Td
+(Monitoring MRR alongside Recall@5 catches subtle ranking regressions caused by chunk-size or RRF weight changes.) Tj
+ET
+endstream endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000134 00000 n 
+0000000204 00000 n 
+0000000330 00000 n 
+0000000812 00000 n 
+0000000938 00000 n 
+0000001453 00000 n 
+0000001579 00000 n 
+0000002057 00000 n 
+0000002185 00000 n 
+trailer << /Size 12 /Root 1 0 R >>
+startxref
+2676
+%%EOF

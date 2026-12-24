@@ -1,0 +1,78 @@
+%PDF-1.4
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [4 0 R 6 0 R 8 0 R 10 0 R] /Count 4 >> endobj
+3 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj
+4 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+5 0 obj << /Length 458 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(Dense Vector Embeddings and Cosine Distance) Tj
+0 -18 Td
+(An embedding model maps text paragraphs into 384-dimensional unit vectors representing semantic meaning.) Tj
+0 -18 Td
+(In pgvector, cosine distance equals 1 minus cosine similarity, so smaller distances indicate closer conceptual matches.) Tj
+0 -18 Td
+(Pure vector search excels at paraphrased questions but struggles with exact acronyms, part numbers, and error codes.) Tj
+ET
+endstream endobj
+6 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 7 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+7 0 obj << /Length 449 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(PostgreSQL Full-Text Search with tsvector and GIN) Tj
+0 -18 Td
+(PostgreSQL converts document text into normalized lexemes using to_tsvector with the english dictionary.) Tj
+0 -18 Td
+(Stemming collapses inflections like running and runs into the shared root token run for broader keyword recall.) Tj
+0 -18 Td
+(A Generalized Inverted Index \(GIN\) on search_tsv avoids full-table sequential scans during ts_rank queries.) Tj
+ET
+endstream endobj
+8 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 9 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+9 0 obj << /Length 452 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(Sub-Linear Vector Retrieval with HNSW Indexes) Tj
+0 -18 Td
+(Without an approximate nearest neighbor index, pgvector performs an exact O\(N\) scan across every chunk row.) Tj
+0 -18 Td
+(An HNSW \(Hierarchical Navigable Small World\) graph index enables fast sub-linear cosine similarity lookup.) Tj
+0 -18 Td
+(Our chunks table configures HNSW with m=16 bidirectional links per node and ef_construction=64 during graph build.) Tj
+ET
+endstream endobj
+10 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 11 0 R /Resources << /Font << /F1 3 0 R >> >> >> endobj
+11 0 obj << /Length 458 >> stream
+BT
+/F1 11 Tf
+54 740 Td
+(Merging Ranked Lists with Reciprocal Rank Fusion) Tj
+0 -18 Td
+(Vector similarity scores in [0, 1] and unbounded ts_rank scores live on incompatible numerical scales.) Tj
+0 -18 Td
+(Reciprocal Rank Fusion \(RRF\) combines both lists solely by rank position: 1/\(k + rank_vector\) + 1/\(k + rank_keyword\).) Tj
+0 -18 Td
+(Using smoothing constant k=60 ensures chunks appearing near the top of both lists float reliably to rank one.) Tj
+ET
+endstream endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000134 00000 n 
+0000000204 00000 n 
+0000000330 00000 n 
+0000000839 00000 n 
+0000000965 00000 n 
+0000001465 00000 n 
+0000001591 00000 n 
+0000002094 00000 n 
+0000002222 00000 n 
+trailer << /Size 12 /Root 1 0 R >>
+startxref
+2732
+%%EOF

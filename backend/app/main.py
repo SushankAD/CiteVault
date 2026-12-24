@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 
 from app.api.documents import router as documents_router
+from app.api.evals import router as evals_router
+from app.api.qa import router as qa_router
 from app.api.search import router as search_router
 
 app = FastAPI(title="CiteVault API", version="0.1.0")
@@ -14,3 +16,5 @@ def health_check() -> dict[str, str]:
 
 app.include_router(documents_router)
 app.include_router(search_router)
+app.include_router(qa_router)
+app.include_router(evals_router)

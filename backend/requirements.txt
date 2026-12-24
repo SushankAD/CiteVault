@@ -8,3 +8,5 @@ pypdf
 python-multipart
 pydantic-settings
 sentence-transformers
+openai
+pytest

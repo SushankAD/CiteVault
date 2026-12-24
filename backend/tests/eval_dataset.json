@@ -1,0 +1,82 @@
+[
+  {
+    "question": "How does get_db manage SQLAlchemy sessions across a FastAPI request?",
+    "expected_filename": "fastapi_postgres_handbook.pdf",
+    "expected_page": 1
+  },
+  {
+    "question": "Why do we set pool_pre_ping=True on the SQLAlchemy engine?",
+    "expected_filename": "fastapi_postgres_handbook.pdf",
+    "expected_page": 1
+  },
+  {
+    "question": "Which HTTP status code does FastAPI return when Pydantic validation fails on a blank query?",
+    "expected_filename": "fastapi_postgres_handbook.pdf",
+    "expected_page": 2
+  },
+  {
+    "question": "What triggers error code ERR-POOL-4012 and how do we mitigate it?",
+    "expected_filename": "fastapi_postgres_handbook.pdf",
+    "expected_page": 3
+  },
+  {
+    "question": "Why do production teams use Alembic instead of Base.metadata.create_all()?",
+    "expected_filename": "fastapi_postgres_handbook.pdf",
+    "expected_page": 4
+  },
+  {
+    "question": "How is cosine distance related to cosine similarity in pgvector?",
+    "expected_filename": "hybrid_search_architecture.pdf",
+    "expected_page": 1
+  },
+  {
+    "question": "Why does pure vector search struggle with part numbers and acronyms?",
+    "expected_filename": "hybrid_search_architecture.pdf",
+    "expected_page": 1
+  },
+  {
+    "question": "How does PostgreSQL stemming handle words like running and runs?",
+    "expected_filename": "hybrid_search_architecture.pdf",
+    "expected_page": 2
+  },
+  {
+    "question": "What index type speeds up full-text search on search_tsv?",
+    "expected_filename": "hybrid_search_architecture.pdf",
+    "expected_page": 2
+  },
+  {
+    "question": "What m and ef_construction parameters are configured on the HNSW index?",
+    "expected_filename": "hybrid_search_architecture.pdf",
+    "expected_page": 3
+  },
+  {
+    "question": "Why can't we add cosine similarity and ts_rank scores directly together?",
+    "expected_filename": "hybrid_search_architecture.pdf",
+    "expected_page": 4
+  },
+  {
+    "question": "What is the Reciprocal Rank Fusion formula and smoothing constant k?",
+    "expected_filename": "hybrid_search_architecture.pdf",
+    "expected_page": 4
+  },
+  {
+    "question": "Why do we split PDFs into 1200-character paragraph chunks instead of embedding the whole file?",
+    "expected_filename": "rag_evaluation_guide.pdf",
+    "expected_page": 1
+  },
+  {
+    "question": "How does the Q&A system prompt prevent LLM hallucinations?",
+    "expected_filename": "rag_evaluation_guide.pdf",
+    "expected_page": 2
+  },
+  {
+    "question": "What minimum Recall@5 threshold is required by our CI quality gate?",
+    "expected_filename": "rag_evaluation_guide.pdf",
+    "expected_page": 3
+  },
+  {
+    "question": "What reciprocal rank score does a match at rank 2 receive in MRR?",
+    "expected_filename": "rag_evaluation_guide.pdf",
+    "expected_page": 4
+  }
+]

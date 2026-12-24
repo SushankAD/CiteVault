@@ -2,18 +2,25 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from pypdf.errors import PdfReadError
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Chunk, Document
 from app.db.session import get_db
-from app.schemas.document import DocumentUploadResponse
+from app.schemas.document import DocumentListItem, DocumentUploadResponse
 from app.services.embeddings import embed_texts
 from app.services.pdf_parser import parse_pdf
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MB
+
+
+@router.get("", response_model=list[DocumentListItem])
+def list_documents(db: Session = Depends(get_db)) -> list[DocumentListItem]:
+    """List uploaded documents ordered newest-first."""
+    docs = db.scalars(select(Document).order_by(Document.created_at.desc())).all()
+    return [DocumentListItem.model_validate(doc) for doc in docs]
 
 
 @router.post(
