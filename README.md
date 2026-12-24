@@ -1,6 +1,8 @@
 # CiteVault — Hybrid-Search Document Q&A Engine
 
-Searching dense 100-page PDFs with `Ctrl+F` misses paraphrased concepts, while pasting text into generic chatbots risks hallucinations with no verifiable source. **CiteVault** ingests PDFs into PostgreSQL (`pgvector` + full-text `tsvector`), merges semantic and keyword search via Reciprocal Rank Fusion (RRF), and serves grounded LLM answers with clickable `[1]`, `[2]` citations linked directly to the exact page and paragraph.
+**CiteVault** is a full-stack RAG & hybrid document search engine for dense PDFs. Instead of relying on brittle `Ctrl+F` keyword matching or unverified chatbot answers, it parses PDFs into page- and paragraph-indexed chunks in PostgreSQL (`pgvector` + `tsvector`), fuses semantic and exact keyword rankings with Reciprocal Rank Fusion (RRF), and returns grounded LLM answers with clickable `[1]`, `[2]` citations linked directly to the exact source paragraph.
+
+---
 
 ## Architecture
 
@@ -22,6 +24,79 @@ flowchart LR
     LLM --> UI["React 3-Panel UI\nClickable Citation Verification"]
 ```
 
+---
+
+## Project Structure
+
+```text
+CiteVault/
+├── docker-compose.yml                 # One-command full-stack setup (db + backend + frontend)
+├── README.md
+├── .github/
+│   └── workflows/
+│       └── ci.yml                     # GitHub Actions CI (ruff, pytest, oxlint, vite build)
+├── backend/
+│   ├── Dockerfile                     # Production FastAPI image (CPU PyTorch + cached model)
+│   ├── .dockerignore
+│   ├── .env.example
+│   ├── pyproject.toml                 # pytest markers & ruff configuration
+│   ├── requirements.txt
+│   ├── alembic.ini
+│   ├── alembic/
+│   │   ├── env.py
+│   │   └── versions/                  # Versioned DB migrations (pgvector, schema, GIN + HNSW)
+│   ├── app/
+│   │   ├── main.py                    # FastAPI app, CORSMiddleware, /health, router registration
+│   │   ├── config.py                  # Pydantic Settings (DATABASE_URL, LLM_*, CORS_ORIGINS)
+│   │   ├── api/
+│   │   │   ├── documents.py           # POST /api/documents/upload, GET /api/documents
+│   │   │   ├── search.py              # POST /api/search
+│   │   │   ├── qa.py                  # POST /api/ask
+│   │   │   └── evals.py               # GET /api/evals/latest
+│   │   ├── db/
+│   │   │   ├── session.py             # SQLAlchemy 2.0 engine, SessionLocal, get_db()
+│   │   │   └── models.py              # Document, Chunk (Vector(384), TSVECTOR), EvalRun
+│   │   ├── schemas/                   # Pydantic v2 request/response contracts
+│   │   │   ├── document.py
+│   │   │   ├── search.py
+│   │   │   ├── qa.py
+│   │   │   └── eval.py
+│   │   └── services/
+│   │       ├── pdf_parser.py          # Page-by-page extraction & bounded paragraph chunker
+│   │       ├── embeddings.py          # Cached SentenceTransformer (all-MiniLM-L6-v2)
+│   │       ├── search.py              # vector_search, keyword_search, hybrid_search_rrf
+│   │       └── qa.py                  # Grounded prompt builder & OpenAI-compatible client
+│   ├── scripts/
+│   │   └── seed_samples.py            # Idempotent sample PDF loader
+│   └── tests/
+│       ├── fixtures/                  # Multi-page PDFs for deterministic tests & evals
+│       ├── eval_dataset.json          # 16 benchmark Q&A ground-truth cases
+│       ├── test_rrf.py                # Unit tests for RRF ranking math
+│       ├── test_pdf_parser.py         # Unit tests for whitespace & chunk splitting
+│       ├── test_api.py                # FastAPI TestClient integration tests
+│       └── test_evals.py              # Recall@5 & MRR evaluation suite (saves to eval_runs)
+└── frontend/
+    ├── Dockerfile                     # Multi-stage Vite build -> Nginx static server
+    ├── .dockerignore
+    ├── .env.example
+    ├── index.html
+    ├── package.json
+    ├── vite.config.ts                 # Vite + @tailwindcss/vite
+    └── src/
+        ├── App.tsx                    # 3-panel layout state & error banner
+        ├── index.css
+        ├── api/
+        │   └── client.ts              # Typed fetch client matching backend Pydantic models
+        ├── types/
+        │   └── api.ts                 # TypeScript interfaces for documents, search, Q&A, evals
+        └── components/
+            ├── DocumentSidebar.tsx    # Left panel: PDF list + upload with loading state
+            ├── ChatPanel.tsx          # Center panel: Q&A chat + clickable [1], [2] badges
+            └── SourceViewer.tsx       # Right panel: highlighted source + Recall@5/MRR card
+```
+
+---
+
 ## Retrieval Eval & Test Metrics
 
 | Suite | Scope | Observed Result |
@@ -30,18 +105,30 @@ flowchart LR
 | Unit & API Tests (`pytest -m "not eval"`) | RRF math, PDF chunking, FastAPI `TestClient` | **10 passed** |
 | Linting & Frontend Build | `ruff check .`, `oxlint`, `tsc -b && vite build` | **0 errors, 0 warnings** |
 
-## Tech Stack
+---
 
-- **Backend:** Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, `pypdf`, `sentence-transformers` (`all-MiniLM-L6-v2`), `openai` SDK, `pytest`, `ruff`
-- **Database:** PostgreSQL 16 + `pgvector` (`HNSW` vector index + `GIN` full-text index)
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS
-- **CI/CD & Containers:** Docker, Docker Compose, GitHub Actions
+## Quick Start (One Command with Docker)
 
-## Local Setup
+Anyone can run the full stack (PostgreSQL + `pgvector`, database migrations, 2 pre-loaded sample PDFs, FastAPI backend, and React UI) with a single command:
+
+```bash
+git clone https://github.com/SushankAD/CiteVault.git
+cd CiteVault
+LLM_API_KEY=your-openai-compatible-key docker compose up --build
+```
+
+- **Frontend UI:** `http://localhost:5173`
+- **Backend Swagger Docs:** `http://localhost:8000/docs`
+
+*(If you omit `LLM_API_KEY`, the database, PDF uploads, document sidebar, `/api/search`, and eval metrics still work immediately; `POST /api/ask` also works with local Ollama by setting `LLM_BASE_URL=http://host.docker.internal:11434/v1`.)*
+
+---
+
+## Local Development Setup (Without Full Docker)
 
 ### 1. Start PostgreSQL 16 (`pgvector`)
 ```bash
-docker compose up -d
+docker compose up -d db
 ```
 
 ### 2. Run the FastAPI Backend
@@ -51,13 +138,12 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Optional: set LLM_API_KEY (or LLM_BASE_URL for local Ollama) in backend/.env for POST /api/ask
+# Optional: set LLM_API_KEY (or LLM_BASE_URL) in backend/.env for POST /api/ask
 
 alembic upgrade head
 python -m scripts.seed_samples   # Optional: pre-load 2 sample PDFs
 uvicorn app.main:app --reload
 ```
-API docs are available at `http://localhost:8000/docs`.
 
 ### 3. Run the React Frontend
 ```bash
@@ -65,25 +151,16 @@ cd frontend
 npm install
 npm run dev
 ```
-Open `http://localhost:5173`.
 
-### 4. Run Tests & Evals
+### 4. Run Tests & Linters
 ```bash
 cd backend
 ruff check .
-pytest -v -m "not eval"   # Fast unit + API integration tests (no DB required)
+pytest -v -m "not eval"            # Fast unit + API integration tests (no DB required)
 pytest -v -s tests/test_evals.py   # Retrieval eval suite (requires Postgres)
 ```
 
-### 5. Run Backend via Docker
-```bash
-docker build -t citevault-backend ./backend
-docker run --rm -p 8000:8000 \
-  --network citevault_default \
-  -e DATABASE_URL=postgresql+psycopg://citevault:citevault_dev_password@citevault-db:5432/citevault \
-  -e LLM_API_KEY=your-key-here \
-  citevault-backend
-```
+---
 
 ## Production Deployment (Render / Railway + Vercel)
 
