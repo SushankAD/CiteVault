@@ -62,7 +62,7 @@ export async function uploadDocument(
 ): Promise<DocumentUploadResponse> {
   const partSize = 4 * 1024 * 1024;
   if (file.size > 5 * partSize)
-    throw new Error("File exceeds the 20 MB upload limit.");
+    throw new Error("File exceeds the 20 MiB upload limit.");
   const formData = new FormData();
   if (file.size > partSize) {
     const uploadId = crypto.randomUUID();

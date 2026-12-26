@@ -36,7 +36,7 @@ export function App() {
   const [latestEval, setLatestEval] = useState<EvalRunResponse | null>(null);
   const [isConnected, setIsConnected] = useState<boolean | null>(null);
   const [isLoadingDocs, setIsLoadingDocs] = useState(true);
-  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isAsking, setIsAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,20 +86,28 @@ export function App() {
   };
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
     event.target.value = "";
-    if (!file) {
+    if (!files.length || uploadProgress) {
       return;
     }
     setError(null);
-    setIsUploading(true);
-    try {
-      const uploaded = await uploadDocument(file);
-      setDocuments((prev) => [uploaded, ...prev]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to upload PDF.");
-    } finally {
-      setIsUploading(false);
+    const failures: string[] = [];
+    for (const [index, file] of files.entries()) {
+      setUploadProgress(
+        `Indexing ${index + 1} of ${files.length} · ${file.name}`,
+      );
+      try {
+        const uploaded = await uploadDocument(file);
+        setDocuments((prev) => [uploaded, ...prev]);
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : "Upload failed.";
+        failures.push(`${file.name} — ${reason}`);
+      }
+    }
+    setUploadProgress(null);
+    if (failures.length) {
+      setError(failures.join("\n"));
     }
   };
 
@@ -259,25 +267,28 @@ export function App() {
               <input
                 ref={fileInputRef}
                 type="file"
+                multiple
                 accept=".pdf,application/pdf"
                 onChange={handleFileChange}
                 className="hidden"
               />
               <button
                 type="button"
-                disabled={isUploading}
+                disabled={!!uploadProgress}
+                aria-live="polite"
+                title={uploadProgress ?? "Select one or more PDFs"}
                 onClick={() => fileInputRef.current?.click()}
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {isUploading ? (
+                {uploadProgress ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Indexing...
+                    <span className="max-w-64 truncate">{uploadProgress}</span>
                   </>
                 ) : (
                   <>
                     <Upload className="h-3.5 w-3.5" />
-                    Upload PDF
+                    Upload PDFs
                   </>
                 )}
               </button>
@@ -290,7 +301,9 @@ export function App() {
         <div className="flex items-center justify-between border-b border-red-500/30 bg-red-500/10 px-4 py-2 text-xs text-red-300">
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
+            <span className="max-h-32 overflow-y-auto whitespace-pre-line break-all">
+              {error}
+            </span>
           </div>
           <button
             type="button"

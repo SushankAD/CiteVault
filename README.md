@@ -22,6 +22,8 @@ The demo includes two sample PDFs. Visitors can search and ask questions about t
 
 Public searches and questions share a limit of 10 requests per visitor per minute. The demo accepts up to 60 public questions per minute in total. The API returns HTTP 429 when a limit is reached.
 
+After signing in, choose **Upload PDFs** and select one or more files. CiteVault indexes them in order, with a 20 MiB limit per PDF. If a file fails, the remaining files continue and the app lists the failed filenames.
+
 ## Key Features
 
 - **Page- & Paragraph-Indexed PDF Ingestion:** Parses uploaded PDFs via `pypdf` with bounded chunking (`<= 1200` chars) and `ON DELETE CASCADE` storage in PostgreSQL.
