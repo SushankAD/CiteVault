@@ -1,6 +1,6 @@
 # CiteVault
 
-[Try the public demo](https://citevault-demo.vercel.app/) · [Owner sign-in](https://citevault-pi.vercel.app/) · [API reference](#api-reference)
+[Try the public demo](https://citevault-demo.vercel.app/)
 
 [![CI](https://github.com/SushankAD/CiteVault/actions/workflows/ci.yml/badge.svg)](https://github.com/SushankAD/CiteVault/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
@@ -14,15 +14,19 @@
 
 ## Demo
 
-Open the [public demo](https://citevault-demo.vercel.app/) without signing in. Choose **Upload PDFs**, select your own text-based PDFs, then ask a question and click a citation to inspect its source. The demo starts empty and uses a separate database. Each browser tab has its own session, with up to five PDFs at a time, 20 MiB and 1,000 text chunks per PDF. Access expires one hour after upload. Expired rows are cleaned up on subsequent uploads. Questions and relevant passages go to the configured AI provider.
+Open the [public demo](https://citevault-demo.vercel.app/) without signing in. The library starts empty. Select **Upload PDFs**, choose your files, and ask a question. Click a numbered citation to see the highlighted source paragraph.
 
-The library contains **8 indexed PDFs, 63 pages, and 414 chunks**. With `6T-Parallel Circuits.pdf` selected, I asked **What happens to the voltage across each branch of a parallel circuit?** CiteVault answered that the voltage is identical across each branch. Clicking citation **[3]** highlights the supporting paragraph on page 3.
+Each tab has its own library. Upload up to five text-based PDFs, each up to 20 MiB and 1,000 text chunks. Questions and relevant passages go to the configured AI provider.
+
+**Time left.** Each PDF has a one-hour countdown based on its upload time. Refreshing the same tab preserves the remaining time. The timer turns amber for the last five minutes. When it reaches zero, the PDF disappears and its active search filter clears. Subsequent uploads clean up expired database rows.
+
+**Example after upload.** The screenshot shows 8 indexed PDFs, 63 pages, and 414 chunks in an owner library. The question asks whether voltage changes across branches of a parallel circuit. Citation **[3]** highlights the answer on page 3 of `6T-Parallel Circuits.pdf`.
 
 ![CiteVault showing eight indexed PDFs, the parallel circuit answer, and citation 3 highlighted on page 3](docs/citation-preview.jpg)
 
 Public searches and questions share a limit of 10 requests per visitor per minute. The demo accepts up to 60 public questions per minute in total. The API returns HTTP 429 when a limit is reached.
 
-After signing in, choose **Upload PDFs** and select one or more files. CiteVault indexes them in order, with a 20 MiB limit per PDF. If a file fails, the remaining files continue and the app lists the failed filenames.
+Choose **Upload PDFs** and select one or more files. CiteVault indexes them in order, with a 20 MiB limit per PDF. If a file fails, the remaining files continue and the app lists the failed filenames.
 
 ## Key Features
 
@@ -58,18 +62,22 @@ flowchart LR
 
 ## API Reference
 
+- **Private app:** Send `Authorization: Bearer <OWNER_KEY>` for library operations.
+- **Public demo:** The browser sends `X-Demo-Session` with a random UUID per tab. Visitors can upload, read, search, and delete only their own PDFs. Keep the session identifier private.
+- **Local sample mode:** With `PUBLIC_DEMO=true`, guests can read and query public samples. Uploads and deletions require the owner key.
+
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Service liveness check |
-| `POST` | `/api/documents/upload` | Upload, parse, embed, and index a `.pdf` (max 20 MiB, owner only) |
+| `POST` | `/api/documents/upload` | Upload, parse, embed, and index a `.pdf` (max 20 MiB) |
 | `POST` | `/api/owner` | Validate an owner key supplied as a bearer token |
 | `GET` | `/api/documents` | List visible documents, newest first |
 | `GET` | `/api/documents/{id}/pages/{page}` | Read the extracted text of a visible page |
-| `DELETE` | `/api/documents/{id}` | Delete a document and its chunks, owner only |
-| `POST` | `/api/documents/upload/{upload_id}/{part}` | Stage a 4 MiB upload part, owner only |
+| `DELETE` | `/api/documents/{id}` | Delete an accessible document and its chunks |
+| `POST` | `/api/documents/upload/{upload_id}/{part}` | Stage a 4 MiB upload part for the current library |
 | `POST` | `/api/search` | Run hybrid `pgvector` + `tsvector` RRF search |
 | `POST` | `/api/ask` | Generate a grounded answer with indexed `citations` |
-| `GET` | `/api/evals/latest` | Fetch the latest `Recall@5` and `MRR` eval run |
+| `GET` | `/api/evals/latest` | Fetch the latest `Recall@5` and `MRR` eval run, or `null` in the public upload demo |
 
 ---
 
@@ -94,7 +102,7 @@ CiteVault/
 │   └── workflows/
 │       └── ci.yml                     # GitHub Actions CI (ruff, pytest, oxlint, vite build)
 ├── backend/
-│   ├── Dockerfile                     # Production FastAPI image (CPU PyTorch + cached model)
+│   ├── Dockerfile                     # Production FastAPI image (ONNX Runtime + cached MiniLM model)
 │   ├── .dockerignore
 │   ├── .env.example
 │   ├── pyproject.toml                 # pytest markers & ruff configuration
@@ -111,6 +119,7 @@ CiteVault/
 │   │   ├── schemas/                   # Pydantic v2 request/response contracts
 │   │   └── services/                  # pdf_parser, embeddings, search (RRF), qa
 │   ├── scripts/
+│   │   ├── download_model.py          # Download MiniLM ONNX weights and tokenizer
 │   │   └── seed_samples.py            # Idempotent sample PDF loader
 │   └── tests/
 │       ├── fixtures/                  # Multi-page PDFs for deterministic tests & evals
@@ -128,6 +137,7 @@ CiteVault/
     ├── vite.config.ts                 # Vite + @tailwindcss/vite
     └── src/
         ├── App.tsx                    # 3-panel layout state & error banner
+        ├── demoExpiry.ts              # Per-PDF countdown and formatting
         ├── index.css
         ├── api/
         │   └── client.ts              # Typed fetch client matching backend Pydantic models
@@ -206,10 +216,19 @@ The production library requires the owner key for all document, search, Q&A and 
 Store `OWNER_KEY`, `DATABASE_URL` and `LLM_API_KEY` as sensitive environment variables in the backend project. Keep recovery copies in a password manager. The owner key is the only credential used to sign into CiteVault. Questions and retrieved passages go to your configured LLM provider.
 
 
-The live app uses two Vercel projects and Neon PostgreSQL with pgvector. The frontend forwards API requests to the FastAPI service through same-origin rewrites. The backend runs the ONNX version of all-MiniLM-L6-v2 on CPU.
+The private app and public demo each use a separate Vercel frontend, Vercel API, and Neon PostgreSQL database with pgvector. The frontend forwards API requests to the FastAPI service through same-origin rewrites. The backend runs the ONNX version of all-MiniLM-L6-v2 on CPU.
 
 1. **Neon** — Set `DATABASE_URL` in the backend environment, then run `alembic upgrade head` from `backend/`. Run `python scripts/download_model.py` before building. On a fresh database, `python -m scripts.seed_samples` creates the public sample library. Existing documents default to private.
 2. **Vercel API** — Deploy `backend/` with `vercel deploy --prod`. Set `DATABASE_URL`, `OWNER_KEY`, `LLM_API_KEY` and any provider-specific `LLM_MODEL` or `LLM_BASE_URL` in the backend project. Keep these values out of the frontend build.
 3. **Vercel frontend** — Point the rewrites in `frontend/vercel.json` at your API and deploy `frontend/` with `vercel deploy --prod`. The client splits PDFs larger than 4 MiB into requests that fit the platform limit. The full PDF must be at most 20 MiB.
 
-For the public upload demo, use a separate database and API project with `VISITOR_DEMO=true`, no owner key, and no sample seeding. Run the migrations before deploying. Build the demo frontend with `VITE_VISITOR_DEMO=true`, `VITE_PRIVATE_LIBRARY=false`, and rewrites pointing to the demo API. The browser sends a per-tab session identifier in `X-Demo-Session`. The demo uses CLI deployments. Redeploy the affected project after changes.
+### Public demo deployment
+
+1. Use a separate Neon database and Vercel API project. Set `VISITOR_DEMO=true`, `DATABASE_URL`, and the model provider settings on the demo API. Leave `OWNER_KEY` unset. Run the migrations and download the model as above. Skip sample seeding.
+2. The checked-in `frontend/vercel.json` builds the **private app** by default. In a separate copy for the demo, replace its `buildCommand` with:
+
+   ```json
+   "buildCommand": "VITE_API_URL=/ VITE_PRIVATE_LIBRARY=false VITE_VISITOR_DEMO=true npm run build"
+   ```
+
+3. In that copy, point both rewrites, `/health` and `/api/:path*`, to the demo API domain. Deploy the demo backend and frontend from their respective directories with `vercel deploy --prod`, selecting the demo projects.
