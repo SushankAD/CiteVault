@@ -44,6 +44,7 @@ def vector_search(
     query_embedding: list[float],
     top_k: int = 5,
     document_id: uuid.UUID | None = None,
+    public_only: bool = False,
 ) -> list[RankedChunk]:
     """Retrieve top_k chunks ordered by pgvector cosine similarity."""
     if top_k <= 0 or not query_embedding:
@@ -63,6 +64,8 @@ def vector_search(
         .join(Document, Chunk.document_id == Document.id)
         .where(Chunk.embedding.is_not(None))
     )
+    if public_only:
+        stmt = stmt.where(Document.is_public.is_(True))
     if document_id is not None:
         stmt = stmt.where(Chunk.document_id == document_id)
     stmt = stmt.order_by(distance.asc()).limit(top_k)
@@ -87,6 +90,7 @@ def keyword_search(
     query_text: str,
     top_k: int = 5,
     document_id: uuid.UUID | None = None,
+    public_only: bool = False,
 ) -> list[RankedChunk]:
     """Retrieve top_k chunks matching PostgreSQL full-text search ranked by ts_rank."""
     cleaned_query = query_text.strip()
@@ -109,6 +113,8 @@ def keyword_search(
         .where(Chunk.search_tsv.is_not(None))
         .where(Chunk.search_tsv.op("@@")(ts_query))
     )
+    if public_only:
+        stmt = stmt.where(Document.is_public.is_(True))
     if document_id is not None:
         stmt = stmt.where(Chunk.document_id == document_id)
     stmt = stmt.order_by(
@@ -194,6 +200,7 @@ def hybrid_search_rrf(
     top_k: int = 5,
     rrf_k: int = DEFAULT_RRF_K,
     document_id: uuid.UUID | None = None,
+    public_only: bool = False,
 ) -> list[SearchResult]:
     """Run semantic vector search + full-text keyword search and fuse with RRF."""
     cleaned_query = query_text.strip()
@@ -204,10 +211,18 @@ def hybrid_search_rrf(
     query_embedding = embed_query(cleaned_query)
 
     vector_results = vector_search(
-        db, query_embedding, top_k=candidate_k, document_id=document_id
+        db,
+        query_embedding,
+        top_k=candidate_k,
+        document_id=document_id,
+        public_only=public_only,
     )
     keyword_results = keyword_search(
-        db, cleaned_query, top_k=candidate_k, document_id=document_id
+        db,
+        cleaned_query,
+        top_k=candidate_k,
+        document_id=document_id,
+        public_only=public_only,
     )
 
     return compute_rrf_scores(

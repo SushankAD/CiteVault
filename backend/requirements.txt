@@ -7,7 +7,9 @@ alembic
 pypdf
 python-multipart
 pydantic-settings
-sentence-transformers
+onnxruntime==1.32.0
+tokenizers==0.22.2
+numpy==2.5.5
 openai
 pytest
 httpx

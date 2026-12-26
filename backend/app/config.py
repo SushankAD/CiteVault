@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables or backend/.env."""
 
     database_url: str
+    owner_key: str | None = None
     llm_api_key: str | None = None
     llm_model: str = "gpt-4o-mini"
     llm_base_url: str | None = None

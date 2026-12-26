@@ -1,6 +1,6 @@
 # CiteVault
 
-**Live Demo:** https://frontend-production-dfd86461.up.railway.app · **API Docs:** https://backend-production-b5864cd1.up.railway.app/docs
+[Live demo](https://citevault-pi.vercel.app/) · [API docs](https://citevault-pi.vercel.app/docs) · [Source code](https://github.com/SushankAD/CiteVault)
 
 [![CI](https://github.com/SushankAD/CiteVault/actions/workflows/ci.yml/badge.svg)](https://github.com/SushankAD/CiteVault/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
@@ -11,6 +11,14 @@
 **CiteVault** is a full-stack hybrid-search document Q&A engine for dense PDFs. It extracts PDFs into page- and paragraph-indexed chunks inside PostgreSQL (`pgvector` + `tsvector`), fuses semantic and keyword rankings using Reciprocal Rank Fusion (RRF), and returns grounded LLM answers with clickable `[1]`, `[2]` citations tied directly to the exact source paragraph.
 
 ---
+
+## Try the demo
+
+Ask **How does reciprocal rank fusion combine search results?** Click a numbered citation to see the exact paragraph on the right. Select a PDF in the sidebar to limit the search to that document.
+
+The demo includes two sample PDFs. Visitors can search and ask questions about these samples. The owner can sign in to upload PDFs, search private documents, and delete documents. New uploads are private by default. The owner key stays in memory until you sign out or refresh the page.
+
+Public searches and questions share a limit of 10 requests per visitor per minute. The demo accepts up to 60 public questions per minute in total. The API returns HTTP 429 when a limit is reached.
 
 ## Key Features
 
@@ -49,8 +57,12 @@ flowchart LR
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `GET` | `/health` | Service liveness check |
-| `POST` | `/api/documents/upload` | Upload, parse, embed, and index a `.pdf` (max 20 MB) |
-| `GET` | `/api/documents` | List indexed documents ordered newest-first |
+| `POST` | `/api/documents/upload` | Upload, parse, embed, and index a `.pdf` (max 20 MiB, owner only) |
+| `POST` | `/api/owner` | Validate an owner key supplied as a bearer token |
+| `GET` | `/api/documents` | List visible documents, newest first |
+| `GET` | `/api/documents/{id}/pages/{page}` | Read the extracted text of a visible page |
+| `DELETE` | `/api/documents/{id}` | Delete a document and its chunks, owner only |
+| `POST` | `/api/documents/upload/{upload_id}/{part}` | Stage a 4 MiB upload part, owner only |
 | `POST` | `/api/search` | Run hybrid `pgvector` + `tsvector` RRF search |
 | `POST` | `/api/ask` | Generate a grounded answer with indexed `citations` |
 | `GET` | `/api/evals/latest` | Fetch the latest `Recall@5` and `MRR` eval run |
@@ -62,8 +74,8 @@ flowchart LR
 | Suite | Scope | Result |
 | --- | --- | --- |
 | Retrieval Evals (`pytest -m eval`) | 16 queries across 3 multi-page PDFs (12 pages) | **Recall@5: `1.000`** · **MRR: `1.000`** |
-| Unit & API Tests (`pytest -m "not eval"`) | RRF math, PDF chunking, FastAPI `TestClient` | **10 passed** |
-| Linting & Frontend Build | `ruff check .`, `oxlint`, `tsc -b && vite build` | **0 errors, 0 warnings** |
+| Unit & API Tests (`pytest -m "not eval"`) | RRF math, PDF chunking, FastAPI `TestClient` | **15 passed** |
+| Linting & Frontend Build | `ruff check .`, `oxlint`, `tsc -b && vite build` | **Passed** |
 
 ---
 
@@ -132,13 +144,14 @@ Run PostgreSQL (`pgvector`), database migrations, 2 pre-loaded sample PDFs, the 
 ```bash
 git clone https://github.com/SushankAD/CiteVault.git
 cd CiteVault
+export OWNER_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')"
 LLM_API_KEY=your-openai-compatible-key docker compose up --build
 ```
 
 - **Frontend UI:** `http://localhost:5173`
 - **Swagger API Docs:** `http://localhost:8000/docs`
 
-*(Omitting `LLM_API_KEY` still starts the full UI, PDF upload/indexing, `/api/search`, and eval metrics. For local Ollama, pass `LLM_BASE_URL=http://host.docker.internal:11434/v1`.)*
+Use **Owner sign in** and the value of `OWNER_KEY` from your local shell to manage documents. Keep this key outside the repository. With no owner key configured, the app serves the public samples only. Search works without an LLM key. For local Ollama, set `LLM_BASE_URL=http://host.docker.internal:11434/v1`.
 
 ---
 
@@ -155,7 +168,9 @@ cd backend
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+python scripts/download_model.py
 cp .env.example .env
+# Set OWNER_KEY in backend/.env for uploads and deletion.
 # Optional: set LLM_API_KEY (or LLM_BASE_URL) in backend/.env for POST /api/ask
 
 alembic upgrade head
@@ -182,6 +197,10 @@ pytest -v -s tests/test_evals.py   # Retrieval eval suite (requires Postgres)
 
 ## Deployment
 
-1. **Database:** Provision PostgreSQL 16 with `pgvector` enabled.
-2. **Backend (Render / Railway):** Deploy `./backend` via `backend/Dockerfile` with `DATABASE_URL`, `LLM_API_KEY` (and optional `LLM_MODEL`, `LLM_BASE_URL`), and `CORS_ORIGINS=["https://your-app.vercel.app"]`, then run `python -m scripts.seed_samples`.
-3. **Frontend (Vercel):** Deploy `./frontend` with `VITE_API_URL=https://your-backend-url`.
+The live app uses two Vercel projects and Neon PostgreSQL with pgvector. The frontend forwards API requests to the FastAPI service through same-origin rewrites. The backend runs the ONNX version of all-MiniLM-L6-v2 on CPU.
+
+1. **Neon** — Set `DATABASE_URL` in the backend environment, then run `alembic upgrade head` from `backend/`. Run `python scripts/download_model.py` before building. On a fresh database, `python -m scripts.seed_samples` creates the public sample library. Existing documents default to private.
+2. **Vercel API** — Deploy `backend/` with `vercel deploy --prod`. Set `DATABASE_URL`, `OWNER_KEY`, `LLM_API_KEY` and any provider-specific `LLM_MODEL` or `LLM_BASE_URL` in the backend project. Keep these values out of the frontend build.
+3. **Vercel frontend** — Point the rewrites in `frontend/vercel.json` at your API and deploy `frontend/` with `vercel deploy --prod`. The client splits PDFs larger than 4 MiB into requests that fit the platform limit. The full PDF must be at most 20 MiB.
+
+The demo uses CLI deployments. Redeploy the affected project after changes.

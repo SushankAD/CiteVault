@@ -8,11 +8,11 @@ WORKDIR /app
 
 COPY requirements.txt .
 RUN pip install --upgrade pip \
-    && pip install --index-url https://download.pytorch.org/whl/cpu torch \
     && pip install -r requirements.txt
 
 # Pre-cache embedding weights at build time for fast container startup
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+COPY scripts/download_model.py scripts/download_model.py
+RUN python scripts/download_model.py
 
 COPY . .
 

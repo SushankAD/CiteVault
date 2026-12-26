@@ -15,16 +15,13 @@ import {
   deleteDocument,
   getLatestEval,
   listDocuments,
+  signIn,
   uploadDocument,
 } from "./api/client";
 import { ChatPanel, type ChatMessage } from "./components/ChatPanel";
 import { DocumentSidebar } from "./components/DocumentSidebar";
 import { SourceViewer } from "./components/SourceViewer";
-import type {
-  Citation,
-  DocumentListItem,
-  EvalRunResponse,
-} from "./types/api";
+import type { Citation, DocumentListItem, EvalRunResponse } from "./types/api";
 
 export function App() {
   const [documents, setDocuments] = useState<DocumentListItem[]>([]);
@@ -43,6 +40,9 @@ export function App() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [isAsking, setIsAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [owner, setOwner] = useState(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [checkingKey, setCheckingKey] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -68,6 +68,22 @@ export function App() {
     };
     void loadInitial();
   }, []);
+
+  const handleSignIn = async (form: HTMLFormElement) => {
+    const key = String(new FormData(form).get("ownerKey"));
+    setCheckingKey(true);
+    setError(null);
+    try {
+      await signIn(key);
+      setDocuments(await listDocuments());
+      setOwner(true);
+      setSigningIn(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign-in failed.");
+    } finally {
+      setCheckingKey(false);
+    }
+  };
 
   const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -188,31 +204,85 @@ export function App() {
             <ExternalLink className="h-3 w-3" />
           </a>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={isUploading}
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isUploading ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Indexing...
-              </>
-            ) : (
-              <>
-                <Upload className="h-3.5 w-3.5" />
-                Upload PDF
-              </>
-            )}
-          </button>
+          {owner ? (
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="cursor-pointer text-xs text-zinc-300 hover:text-white"
+            >
+              Sign out
+            </button>
+          ) : signingIn ? (
+            <form
+              className="flex items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void handleSignIn(event.currentTarget);
+              }}
+            >
+              <input
+                name="ownerKey"
+                type="password"
+                placeholder="Owner key"
+                aria-label="Owner key"
+                autoComplete="current-password"
+                required
+                autoFocus
+                className="w-36 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1.5 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={checkingKey}
+                className="cursor-pointer text-xs text-violet-300"
+              >
+                {checkingKey ? "Checking…" : "Sign in"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSigningIn(false)}
+                aria-label="Cancel sign-in"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </form>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setSigningIn(true)}
+              className="cursor-pointer rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-violet-500"
+            >
+              Owner sign in
+            </button>
+          )}
+          {owner && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,application/pdf"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                disabled={isUploading}
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isUploading ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Indexing...
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-3.5 w-3.5" />
+                    Upload PDF
+                  </>
+                )}
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -240,7 +310,7 @@ export function App() {
           isLoading={isLoadingDocs}
           deletingId={deletingId}
           onSelectDocument={setSelectedDocumentId}
-          onDeleteDocument={handleDeleteDocument}
+          onDeleteDocument={owner ? handleDeleteDocument : undefined}
         />
         <ChatPanel
           messages={messages}

@@ -1,0 +1,22 @@
+{
+  "framework": "vite",
+  "buildCommand": "VITE_API_URL=/ npm run build",
+  "rewrites": [
+    {
+      "source": "/docs",
+      "destination": "https://citevault-api.vercel.app/docs"
+    },
+    {
+      "source": "/openapi.json",
+      "destination": "https://citevault-api.vercel.app/openapi.json"
+    },
+    {
+      "source": "/health",
+      "destination": "https://citevault-api.vercel.app/health"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://citevault-api.vercel.app/api/:path*"
+    }
+  ]
+}

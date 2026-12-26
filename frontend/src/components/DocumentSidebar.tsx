@@ -9,7 +9,7 @@ interface DocumentSidebarProps {
   isLoading: boolean;
   deletingId: string | null;
   onSelectDocument: (id: string | null) => void;
-  onDeleteDocument: (doc: DocumentListItem) => Promise<void>;
+  onDeleteDocument?: (doc: DocumentListItem) => Promise<void>;
 }
 
 export function DocumentSidebar({
@@ -33,7 +33,7 @@ export function DocumentSidebar({
       <div className="border-b border-zinc-800/80 px-4 py-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold tracking-wider text-zinc-200 uppercase">
-            Uploaded Documents
+            {onDeleteDocument ? "Your documents" : "Sample documents"}
           </h2>
           <span className="text-[11px] text-zinc-400">
             {documents.length} {documents.length === 1 ? "File" : "Files"} ·{" "}
@@ -62,7 +62,7 @@ export function DocumentSidebar({
         ) : filteredDocs.length === 0 ? (
           <div className="rounded-lg border border-dashed border-zinc-800 p-4 text-center text-xs text-zinc-500">
             {documents.length === 0
-              ? "No PDFs uploaded yet. Click Upload PDF above to start."
+              ? "No documents available."
               : "No documents match your filter."}
           </div>
         ) : (
@@ -73,9 +73,7 @@ export function DocumentSidebar({
               return (
                 <li
                   key={doc.id}
-                  onClick={() =>
-                    onSelectDocument(isSelected ? null : doc.id)
-                  }
+                  onClick={() => onSelectDocument(isSelected ? null : doc.id)}
                   className={`group cursor-pointer rounded-xl border p-3 transition ${
                     isSelected
                       ? "border-violet-500/70 bg-violet-500/10"
@@ -97,29 +95,30 @@ export function DocumentSidebar({
                           {doc.filename}
                         </p>
                         <p className="mt-0.5 text-[11px] text-zinc-400">
-                          {doc.page_count}{" "}
-                          {doc.page_count === 1 ? "pg" : "pgs"} ·{" "}
-                          {doc.chunk_count} chunks
+                          {doc.page_count} {doc.page_count === 1 ? "pg" : "pgs"}{" "}
+                          · {doc.chunk_count} chunks
                         </p>
                       </div>
                     </div>
 
-                    <button
-                      type="button"
-                      disabled={isDeleting}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        void onDeleteDocument(doc);
-                      }}
-                      title="Delete document"
-                      className="cursor-pointer rounded p-1 text-zinc-500 opacity-0 transition group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-400 disabled:opacity-50"
-                    >
-                      {isDeleting ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-3.5 w-3.5" />
-                      )}
-                    </button>
+                    {onDeleteDocument && (
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void onDeleteDocument(doc);
+                        }}
+                        title="Delete document"
+                        className="cursor-pointer rounded p-1 text-zinc-500 opacity-0 transition group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-400 disabled:opacity-50"
+                      >
+                        {isDeleting ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    )}
                   </div>
 
                   <div className="mt-2 flex items-center justify-between">

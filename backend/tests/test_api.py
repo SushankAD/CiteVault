@@ -7,6 +7,8 @@ from openai import OpenAIError
 
 from app.api import qa as qa_api
 from app.api import search as search_api
+from app.api.access import is_owner, limit_queries
+from app.config import settings
 from app.db.session import get_db
 from app.main import app
 from app.services.qa import LLMNotConfiguredError
@@ -30,6 +32,8 @@ def _override_get_db() -> Generator[_DummySession, None, None]:
 @pytest.fixture
 def client() -> Generator[TestClient, None, None]:
     app.dependency_overrides[get_db] = _override_get_db
+    app.dependency_overrides[is_owner] = lambda: True
+    app.dependency_overrides[limit_queries] = lambda: None
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
@@ -79,7 +83,9 @@ def test_search_endpoint_returns_rrf_results_and_validates_blank(
     monkeypatch.setattr(
         search_api,
         "hybrid_search_rrf",
-        lambda db, query_text, top_k=5, document_id=None: [fake_result],
+        lambda db, query_text, top_k=5, document_id=None, public_only=False: [
+            fake_result
+        ],
     )
 
     ok_resp = client.post("/api/search", json={"query": "RRF", "top_k": 3})
@@ -97,7 +103,9 @@ def test_search_endpoint_returns_rrf_results_and_validates_blank(
 def test_ask_returns_503_when_llm_not_configured(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def _raise_not_configured(db, question: str, top_k: int = 5, document_id=None):
+    def _raise_not_configured(
+        db, question: str, top_k: int = 5, document_id=None, public_only=False
+    ):
         raise LLMNotConfiguredError("LLM_API_KEY is not configured.")
 
     monkeypatch.setattr(qa_api, "answer_question", _raise_not_configured)
@@ -110,7 +118,9 @@ def test_ask_returns_503_when_llm_not_configured(
 def test_ask_returns_502_on_llm_provider_error(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    def _raise_provider_error(db, question: str, top_k: int = 5, document_id=None):
+    def _raise_provider_error(
+        db, question: str, top_k: int = 5, document_id=None, public_only=False
+    ):
         raise OpenAIError("upstream timeout")
 
     monkeypatch.setattr(qa_api, "answer_question", _raise_provider_error)
@@ -127,3 +137,49 @@ def test_missing_document_page_and_delete_return_404(client: TestClient) -> None
 
     del_resp = client.delete(f"/api/documents/{missing_id}")
     assert del_resp.status_code == 404
+
+
+def test_anonymous_writes_and_bad_credentials_are_rejected(client, monkeypatch):
+    app.dependency_overrides.pop(is_owner)
+    monkeypatch.setattr(settings, "owner_key", "test-owner-key")
+    doc_id = uuid.uuid4()
+    assert client.delete(f"/api/documents/{doc_id}").status_code == 401
+    for path in ["upload", f"upload/{doc_id}/0"]:
+        response = client.post(
+            f"/api/documents/{path}", files={"file": ("a.pdf", b"pdf")}
+        )
+        assert response.status_code == 401
+    assert (
+        client.post(
+            "/api/owner", headers={"Authorization": "Bearer invalid"}
+        ).status_code
+        == 401
+    )
+    response = client.post(
+        "/api/owner", headers={"Authorization": "Bearer test-owner-key"}
+    )
+    assert response.status_code == 204
+    assert "no-store" in response.headers["Cache-Control"]
+
+
+def test_guest_cannot_read_private_page(client, monkeypatch):
+    app.dependency_overrides.pop(is_owner)
+    monkeypatch.setattr(
+        _DummySession, "get", lambda *_: type("Private", (), {"is_public": False})()
+    )
+    response = client.get(f"/api/documents/{uuid.uuid4()}/pages/1")
+    assert response.status_code == 404
+
+
+def test_guest_queries_use_public_documents_only(client, monkeypatch):
+    app.dependency_overrides.pop(is_owner)
+
+    def search(*args, public_only, **kwargs):
+        assert public_only
+        return []
+
+    monkeypatch.setattr(search_api, "hybrid_search_rrf", search)
+    monkeypatch.setattr("app.services.qa.hybrid_search_rrf", search)
+    assert client.post("/api/search", json={"query": "RRF"}).status_code == 200
+    response = client.post("/api/ask", json={"question": "What is RRF?"})
+    assert response.json()["citations"] == []

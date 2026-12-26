@@ -11,8 +11,26 @@ export const API_BASE_URL = (
   import.meta.env.VITE_API_URL || "http://localhost:8000"
 ).replace(/\/$/, "");
 
+let ownerKey = "";
+
+export async function signIn(key: string): Promise<void> {
+  const token = key.trim();
+  await request<void>("/api/owner", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  ownerKey = token;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, init);
+  const headers = new Headers(init?.headers);
+  if (ownerKey) headers.set("Authorization", `Bearer ${ownerKey}`);
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers,
+    cache: "no-store",
+    redirect: "error",
+  });
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
     try {
@@ -39,9 +57,30 @@ export function listDocuments(): Promise<DocumentListItem[]> {
   return request<DocumentListItem[]>("/api/documents");
 }
 
-export function uploadDocument(file: File): Promise<DocumentUploadResponse> {
+export async function uploadDocument(
+  file: File,
+): Promise<DocumentUploadResponse> {
+  const partSize = 4 * 1024 * 1024;
+  if (file.size > 5 * partSize)
+    throw new Error("File exceeds the 20 MB upload limit.");
   const formData = new FormData();
-  formData.append("file", file);
+  if (file.size > partSize) {
+    const uploadId = crypto.randomUUID();
+    const partCount = Math.ceil(file.size / partSize) - 1;
+    for (let part = 0; part < partCount; part++) {
+      const body = new FormData();
+      body.append("file", file.slice(part * partSize, (part + 1) * partSize));
+      await request<void>(`/api/documents/upload/${uploadId}/${part}`, {
+        method: "POST",
+        body,
+      });
+    }
+    formData.append("upload_id", uploadId);
+    formData.append("part_count", String(partCount));
+    formData.append("file", file.slice(partCount * partSize), file.name);
+  } else {
+    formData.append("file", file);
+  }
   return request<DocumentUploadResponse>("/api/documents/upload", {
     method: "POST",
     body: formData,

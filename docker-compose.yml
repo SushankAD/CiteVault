@@ -28,6 +28,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://citevault:citevault_dev_password@db:5432/citevault
       LLM_API_KEY: ${LLM_API_KEY:-}
+      OWNER_KEY: ${OWNER_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
     ports:

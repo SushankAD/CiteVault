@@ -31,16 +31,16 @@ def seed_samples() -> None:
                 continue
 
             pdf_path = FIXTURES_DIR / filename
-            doc = ingest_pdf_into_db(db, filename, pdf_path.read_bytes())
+            doc = ingest_pdf_into_db(
+                db, filename, pdf_path.read_bytes(), is_public=True
+            )
             print(f"Seeded {doc.filename} ({doc.page_count} pages).")
 
         existing_eval = db.scalar(select(EvalRun.id).limit(1))
         if existing_eval is None and EVAL_DATASET_PATH.exists():
             all_cases = json.loads(EVAL_DATASET_PATH.read_text(encoding="utf-8"))
             sample_cases = [
-                case
-                for case in all_cases
-                if case["expected_filename"] in SAMPLE_FILES
+                case for case in all_cases if case["expected_filename"] in SAMPLE_FILES
             ]
             if sample_cases:
                 eval_run = run_retrieval_eval(

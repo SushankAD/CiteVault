@@ -32,12 +32,14 @@ def find_matching_rank(
     return None
 
 
-def ingest_pdf_into_db(db: Session, filename: str, pdf_bytes: bytes) -> Document:
+def ingest_pdf_into_db(
+    db: Session, filename: str, pdf_bytes: bytes, *, is_public: bool = False
+) -> Document:
     """Parse, embed, and store a PDF document and its chunks in PostgreSQL."""
     parsed = parse_pdf(pdf_bytes)
     embeddings = embed_texts([c.content for c in parsed.chunks])
 
-    doc = Document(filename=filename, page_count=parsed.page_count)
+    doc = Document(filename=filename, page_count=parsed.page_count, is_public=is_public)
     db.add(doc)
     db.flush()
 

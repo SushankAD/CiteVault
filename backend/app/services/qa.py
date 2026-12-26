@@ -94,11 +94,16 @@ def answer_question(
     question: str,
     top_k: int = 5,
     document_id: uuid.UUID | None = None,
+    public_only: bool = False,
 ) -> AskResponse:
     """Retrieve top_k hybrid chunks and generate a grounded cited answer."""
     started = time.perf_counter()
     results = hybrid_search_rrf(
-        db, query_text=question, top_k=top_k, document_id=document_id
+        db,
+        query_text=question,
+        top_k=top_k,
+        document_id=document_id,
+        public_only=public_only,
     )
     if not results:
         elapsed_ms = int((time.perf_counter() - started) * 1000)
