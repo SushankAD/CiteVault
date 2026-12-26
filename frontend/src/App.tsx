@@ -7,6 +7,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { version } from "../package.json";
 
 import {
   API_BASE_URL,
@@ -192,6 +193,9 @@ export function App() {
           <div>
             <h1 className="text-sm font-semibold tracking-tight text-zinc-100">
               CiteVault
+              <span className="ml-2 text-xs font-normal text-zinc-400">
+                v{version}
+              </span>
             </h1>
             <p className="text-[11px] text-zinc-400">
               Hybrid-Search Document Q&amp;A Engine

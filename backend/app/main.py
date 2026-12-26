@@ -10,7 +10,7 @@ from app.config import settings
 
 app = FastAPI(
     title="CiteVault API",
-    version="1.1.0",
+    version="1.2.0",
     openapi_url="/openapi.json" if settings.enable_api_docs else None,
 )
 
@@ -18,6 +18,7 @@ app = FastAPI(
 @app.middleware("http")
 async def protect_private_responses(request: Request, call_next):
     response = await call_next(request)
+    response.headers["X-CiteVault-Version"] = app.version
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers.append("Vary", "Authorization")
