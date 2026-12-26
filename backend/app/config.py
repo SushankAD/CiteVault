@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     database_url: str
     owner_key: str | None = None
+    public_demo: bool = False
+    enable_api_docs: bool = False
     llm_api_key: str | None = None
     llm_model: str = "gpt-4o-mini"
     llm_base_url: str | None = None

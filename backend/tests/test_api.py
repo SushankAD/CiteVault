@@ -164,6 +164,7 @@ def test_anonymous_writes_and_bad_credentials_are_rejected(client, monkeypatch):
 
 def test_guest_cannot_read_private_page(client, monkeypatch):
     app.dependency_overrides.pop(is_owner)
+    monkeypatch.setattr(settings, "public_demo", True)
     monkeypatch.setattr(
         _DummySession, "get", lambda *_: type("Private", (), {"is_public": False})()
     )
@@ -173,6 +174,7 @@ def test_guest_cannot_read_private_page(client, monkeypatch):
 
 def test_guest_queries_use_public_documents_only(client, monkeypatch):
     app.dependency_overrides.pop(is_owner)
+    monkeypatch.setattr(settings, "public_demo", True)
 
     def search(*args, public_only, **kwargs):
         assert public_only
@@ -183,3 +185,14 @@ def test_guest_queries_use_public_documents_only(client, monkeypatch):
     assert client.post("/api/search", json={"query": "RRF"}).status_code == 200
     response = client.post("/api/ask", json={"question": "What is RRF?"})
     assert response.json()["citations"] == []
+
+
+def test_private_library_requires_owner_and_hides_api_docs(client, monkeypatch):
+    app.dependency_overrides.pop(is_owner)
+    monkeypatch.setattr(settings, "public_demo", False)
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404
+    for path in ("/api/documents", "/api/evals/latest"):
+        assert client.get(path).status_code == 401
+    assert client.post("/api/search", json={"query": "RRF"}).status_code == 401
+    assert client.post("/api/ask", json={"question": "RRF?"}).status_code == 401

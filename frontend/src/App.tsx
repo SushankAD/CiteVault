@@ -23,6 +23,8 @@ import { DocumentSidebar } from "./components/DocumentSidebar";
 import { SourceViewer } from "./components/SourceViewer";
 import type { Citation, DocumentListItem, EvalRunResponse } from "./types/api";
 
+const privateLibrary = import.meta.env.VITE_PRIVATE_LIBRARY === "true";
+
 export function App() {
   const [documents, setDocuments] = useState<DocumentListItem[]>([]);
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(
@@ -41,7 +43,7 @@ export function App() {
   const [isAsking, setIsAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [owner, setOwner] = useState(false);
-  const [signingIn, setSigningIn] = useState(false);
+  const [signingIn, setSigningIn] = useState(privateLibrary);
   const [checkingKey, setCheckingKey] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -51,8 +53,8 @@ export function App() {
       try {
         const [health, docs, evalRun] = await Promise.all([
           checkHealth().catch(() => null),
-          listDocuments(),
-          getLatestEval(),
+          privateLibrary ? [] : listDocuments(),
+          privateLibrary ? null : getLatestEval(),
         ]);
         setIsConnected(health?.status === "ok");
         setDocuments(docs);
@@ -75,7 +77,12 @@ export function App() {
     setError(null);
     try {
       await signIn(key);
-      setDocuments(await listDocuments());
+      const [docs, evalRun] = await Promise.all([
+        listDocuments(),
+        getLatestEval(),
+      ]);
+      setDocuments(docs);
+      setLatestEval(evalRun);
       setOwner(true);
       setSigningIn(false);
     } catch (err) {
@@ -202,15 +209,17 @@ export function App() {
             {isConnected ? "pgvector: Connected" : "Checking DB..."}
           </span>
 
-          <a
-            href={`${API_BASE_URL}/docs`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
-          >
-            API Docs
-            <ExternalLink className="h-3 w-3" />
-          </a>
+          {!privateLibrary && (
+            <a
+              href={`${API_BASE_URL}/docs`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+            >
+              API Docs
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
 
           {owner ? (
             <button
@@ -222,6 +231,7 @@ export function App() {
             </button>
           ) : signingIn ? (
             <form
+              method="post"
               className="flex items-center gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
@@ -245,13 +255,15 @@ export function App() {
               >
                 {checkingKey ? "Checking…" : "Sign in"}
               </button>
-              <button
-                type="button"
-                onClick={() => setSigningIn(false)}
-                aria-label="Cancel sign-in"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              {!privateLibrary && (
+                <button
+                  type="button"
+                  onClick={() => setSigningIn(false)}
+                  aria-label="Cancel sign-in"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </form>
           ) : (
             <button
@@ -316,31 +328,41 @@ export function App() {
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_380px]">
-        <DocumentSidebar
-          documents={documents}
-          selectedDocumentId={selectedDocumentId}
-          isLoading={isLoadingDocs}
-          deletingId={deletingId}
-          onSelectDocument={setSelectedDocumentId}
-          onDeleteDocument={owner ? handleDeleteDocument : undefined}
-        />
-        <ChatPanel
-          messages={messages}
-          activeCitation={activeCitation}
-          selectedDocument={selectedDocument}
-          isAsking={isAsking}
-          onAsk={handleAsk}
-          onSelectCitation={handleSelectCitation}
-          onClearDocumentScope={() => setSelectedDocumentId(null)}
-        />
-        <SourceViewer
-          activeCitation={activeCitation}
-          activeMessageCitations={activeMessageCitations}
-          lastLatencyMs={messages.at(-1)?.latency_ms ?? null}
-          latestEval={latestEval}
-        />
-      </div>
+      {privateLibrary && !owner ? (
+        <main className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+          <ShieldCheck className="h-9 w-9 text-violet-400" />
+          <h2 className="text-lg font-semibold">Private library</h2>
+          <p className="text-sm text-zinc-400">
+            Sign in with your owner key to read and search your PDFs.
+          </p>
+        </main>
+      ) : (
+        <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_380px]">
+          <DocumentSidebar
+            documents={documents}
+            selectedDocumentId={selectedDocumentId}
+            isLoading={isLoadingDocs}
+            deletingId={deletingId}
+            onSelectDocument={setSelectedDocumentId}
+            onDeleteDocument={owner ? handleDeleteDocument : undefined}
+          />
+          <ChatPanel
+            messages={messages}
+            activeCitation={activeCitation}
+            selectedDocument={selectedDocument}
+            isAsking={isAsking}
+            onAsk={handleAsk}
+            onSelectCitation={handleSelectCitation}
+            onClearDocumentScope={() => setSelectedDocumentId(null)}
+          />
+          <SourceViewer
+            activeCitation={activeCitation}
+            activeMessageCitations={activeMessageCitations}
+            lastLatencyMs={messages.at(-1)?.latency_ms ?? null}
+            latestEval={latestEval}
+          />
+        </div>
+      )}
     </div>
   );
 }

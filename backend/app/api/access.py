@@ -34,6 +34,11 @@ def require_owner(owner: Annotated[bool, Depends(is_owner)]) -> None:
         )
 
 
+def require_library_access(owner: Annotated[bool, Depends(is_owner)]) -> None:
+    if not settings.public_demo:
+        require_owner(owner)
+
+
 def limit_queries(
     request: Request,
     db: Annotated[Session, Depends(get_db)],

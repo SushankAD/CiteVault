@@ -65,6 +65,7 @@ function AnswerWithBadges({
         remarkPlugins={[remarkMath]}
         rehypePlugins={[rehypeKatex]}
         components={{
+          img: ({ alt }) => <span>{alt}</span>,
           p: ({ children }) => <p className="leading-relaxed">{children}</p>,
           ul: ({ children }) => (
             <ul className="list-disc space-y-1.5 pl-5 text-zinc-200">
@@ -123,16 +124,7 @@ function AnswerWithBadges({
                 </button>
               );
             }
-            return (
-              <a
-                href={href}
-                target="_blank"
-                rel="noreferrer"
-                className="text-violet-400 underline hover:text-violet-300"
-              >
-                {children}
-              </a>
-            );
+            return <span>{children}</span>;
           },
         }}
       >

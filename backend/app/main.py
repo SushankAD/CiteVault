@@ -1,14 +1,18 @@
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api.access import require_owner
+from app.api.access import require_library_access, require_owner
 from app.api.documents import router as documents_router
 from app.api.evals import router as evals_router
 from app.api.qa import router as qa_router
 from app.api.search import router as search_router
 from app.config import settings
 
-app = FastAPI(title="CiteVault API", version="1.1.0")
+app = FastAPI(
+    title="CiteVault API",
+    version="1.1.0",
+    openapi_url="/openapi.json" if settings.enable_api_docs else None,
+)
 
 
 @app.middleware("http")
@@ -17,6 +21,9 @@ async def protect_private_responses(request: Request, call_next):
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "private, no-store"
         response.headers.append("Vary", "Authorization")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
 
@@ -40,7 +47,8 @@ def health_check() -> dict[str, str]:
     return {"status": "ok"}
 
 
-app.include_router(documents_router)
-app.include_router(search_router)
-app.include_router(qa_router)
-app.include_router(evals_router)
+library_access = [Depends(require_library_access)]
+app.include_router(documents_router, dependencies=library_access)
+app.include_router(search_router, dependencies=library_access)
+app.include_router(qa_router, dependencies=library_access)
+app.include_router(evals_router, dependencies=library_access)

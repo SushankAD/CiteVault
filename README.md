@@ -1,6 +1,6 @@
 # CiteVault
 
-[Live demo](https://citevault-pi.vercel.app/) · [API docs](https://citevault-pi.vercel.app/docs) · [Source code](https://github.com/SushankAD/CiteVault)
+[Live app](https://citevault-pi.vercel.app/) · [API reference](#api-reference)
 
 [![CI](https://github.com/SushankAD/CiteVault/actions/workflows/ci.yml/badge.svg)](https://github.com/SushankAD/CiteVault/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
@@ -12,13 +12,13 @@
 
 ---
 
-## Try the demo
+## Try the local demo
 
 Ask **How does reciprocal rank fusion combine search results?** Click a numbered citation to see the exact paragraph on the right. Select a PDF in the sidebar to limit the search to that document.
 
 ![CiteVault showing citation 1 in the answer and the highlighted source paragraph on page 4 of the hybrid search sample](docs/citation-preview.jpg)
 
-The demo includes two sample PDFs. Visitors can search and ask questions about these samples. The owner can sign in to upload PDFs, search private documents, and delete documents. New uploads are private by default. The owner key stays in memory until you sign out or refresh the page.
+The local demo includes two sample PDFs. Visitors can search and ask questions about these samples. The owner can sign in to upload PDFs, search private documents, and delete documents. New uploads are private by default. The owner key stays in memory until you sign out or refresh the page.
 
 Public searches and questions share a limit of 10 requests per visitor per minute. The demo accepts up to 60 public questions per minute in total. The API returns HTTP 429 when a limit is reached.
 
@@ -78,7 +78,7 @@ flowchart LR
 | Suite | Scope | Result |
 | --- | --- | --- |
 | Retrieval Evals (`pytest -m eval`) | 16 queries across 3 multi-page PDFs (12 pages) | **Recall@5: `1.000`** · **MRR: `1.000`** |
-| Unit & API Tests (`pytest -m "not eval"`) | RRF math, PDF chunking, FastAPI `TestClient` | **15 passed** |
+| Unit & API Tests (`pytest -m "not eval"`) | RRF math, PDF chunking, FastAPI `TestClient` | **16 passed** |
 | Linting & Frontend Build | `ruff check .`, `oxlint`, `tsc -b && vite build` | **Passed** |
 
 ---
@@ -155,7 +155,7 @@ LLM_API_KEY=your-openai-compatible-key docker compose up --build
 - **Frontend UI:** `http://localhost:5173`
 - **Swagger API Docs:** `http://localhost:8000/docs`
 
-Use **Owner sign in** and the value of `OWNER_KEY` from your local shell to manage documents. Keep this key outside the repository. With no owner key configured, the app serves the public samples only. Search works without an LLM key. For local Ollama, set `LLM_BASE_URL=http://host.docker.internal:11434/v1`.
+Use **Owner sign in** and the value of `OWNER_KEY` from your local shell to manage documents. Keep this key outside the repository. With no owner key configured, only the local demo serves public samples. Search works without an LLM key. For local Ollama, set `LLM_BASE_URL=http://host.docker.internal:11434/v1`.
 
 ---
 
@@ -200,6 +200,11 @@ pytest -v -s tests/test_evals.py   # Retrieval eval suite (requires Postgres)
 ---
 
 ## Deployment
+
+The production library requires the owner key for all document, search, Q&A and evaluation endpoints. Only the health check is public. The local demo opts into public sample access and interactive API docs using `PUBLIC_DEMO=true` and `ENABLE_API_DOCS=true`. Both settings default to false on the backend. The Vercel frontend uses `VITE_PRIVATE_LIBRARY=true` to display the sign-in form on launch.
+
+Store `OWNER_KEY`, `DATABASE_URL` and `LLM_API_KEY` as sensitive environment variables in the backend project. Keep recovery copies in a password manager. The owner key is the only credential used to sign into CiteVault. Questions and retrieved passages go to your configured LLM provider.
+
 
 The live app uses two Vercel projects and Neon PostgreSQL with pgvector. The frontend forwards API requests to the FastAPI service through same-origin rewrites. The backend runs the ONNX version of all-MiniLM-L6-v2 on CPU.
 

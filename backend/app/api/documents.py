@@ -197,7 +197,7 @@ async def upload_document(
     if len(pdf_bytes) > MAX_UPLOAD_BYTES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="File exceeds the 20 MB upload limit.",
+            detail="File exceeds the 20 MiB upload limit.",
         )
 
     try:
