@@ -12,11 +12,13 @@
 
 ---
 
+## Demo
+
+The library contains **8 indexed PDFs, 63 pages, and 414 chunks**. With `6T-Parallel Circuits.pdf` selected, I asked **What happens to the voltage across each branch of a parallel circuit?** CiteVault answered that the voltage is identical across each branch. Clicking citation **[3]** highlights the supporting paragraph on page 3.
+
+![CiteVault showing eight indexed PDFs, the parallel circuit answer, and citation 3 highlighted on page 3](docs/citation-preview.jpg)
+
 ## Try the local demo
-
-Ask **How does reciprocal rank fusion combine search results?** Click a numbered citation to see the exact paragraph on the right. Select a PDF in the sidebar to limit the search to that document.
-
-![CiteVault showing citation 1 in the answer and the highlighted source paragraph on page 4 of the hybrid search sample](docs/citation-preview.jpg)
 
 The local demo includes two sample PDFs. Visitors can search and ask questions about these samples. The owner can sign in to upload PDFs, search private documents, and delete documents. New uploads are private by default. The owner key stays in memory until you sign out or refresh the page.
 
