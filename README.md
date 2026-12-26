@@ -14,7 +14,7 @@
 
 ## Demo
 
-Open the [public demo](https://citevault-demo.vercel.app/) without signing in. Ask **What does RRF stand for?** and click a citation to inspect the source. Visitors can search and ask questions about two sample PDFs. The public demo uses a separate database and only the owner can upload or delete PDFs in the private app.
+Open the [public demo](https://citevault-demo.vercel.app/) without signing in. Choose **Upload PDFs**, select your own text-based PDFs, then ask a question and click a citation to inspect its source. The demo starts empty and uses a separate database. Each browser tab has its own session, with up to five PDFs at a time, 20 MiB and 1,000 text chunks per PDF. Access expires one hour after upload. Expired rows are cleaned up on subsequent uploads. Questions and relevant passages go to the configured AI provider.
 
 The library contains **8 indexed PDFs, 63 pages, and 414 chunks**. With `6T-Parallel Circuits.pdf` selected, I asked **What happens to the voltage across each branch of a parallel circuit?** CiteVault answered that the voltage is identical across each branch. Clicking citation **[3]** highlights the supporting paragraph on page 3.
 
@@ -82,7 +82,7 @@ flowchart LR
 | Suite | Scope | Result |
 | --- | --- | --- |
 | Retrieval Evals (`pytest -m eval`) | 16 queries across 3 multi-page PDFs (12 pages) | **Recall@5: `1.000`** · **MRR: `1.000`** |
-| Unit & API Tests (`pytest -m "not eval"`) | RRF math, PDF chunking, FastAPI `TestClient` | **16 passed** |
+| Unit & API Tests (`pytest -m "not eval"`) | RRF math, PDF chunking, FastAPI `TestClient` | **17 passed** |
 | Linting & Frontend Build | `ruff check .`, `oxlint`, `tsc -b && vite build` | **Passed** |
 
 ---
@@ -216,4 +216,4 @@ The live app uses two Vercel projects and Neon PostgreSQL with pgvector. The fro
 2. **Vercel API** — Deploy `backend/` with `vercel deploy --prod`. Set `DATABASE_URL`, `OWNER_KEY`, `LLM_API_KEY` and any provider-specific `LLM_MODEL` or `LLM_BASE_URL` in the backend project. Keep these values out of the frontend build.
 3. **Vercel frontend** — Point the rewrites in `frontend/vercel.json` at your API and deploy `frontend/` with `vercel deploy --prod`. The client splits PDFs larger than 4 MiB into requests that fit the platform limit. The full PDF must be at most 20 MiB.
 
-The demo uses CLI deployments. Redeploy the affected project after changes.
+For the public upload demo, use a separate database and API project with `VISITOR_DEMO=true`, no owner key, and no sample seeding. Run the migrations before deploying. Build the demo frontend with `VITE_VISITOR_DEMO=true`, `VITE_PRIVATE_LIBRARY=false`, and rewrites pointing to the demo API. The browser sends a per-tab session identifier in `X-Demo-Session`. The demo uses CLI deployments. Redeploy the affected project after changes.

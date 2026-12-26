@@ -12,6 +12,14 @@ export const API_BASE_URL = (
 ).replace(/\/$/, "");
 
 let ownerKey = "";
+export const visitorDemo = import.meta.env.VITE_VISITOR_DEMO === "true";
+
+function demoSession(): string {
+  const key = "citevault-demo-session";
+  const session = sessionStorage.getItem(key) ?? crypto.randomUUID();
+  sessionStorage.setItem(key, session);
+  return session;
+}
 
 export async function signIn(key: string): Promise<void> {
   const token = key.trim();
@@ -24,6 +32,7 @@ export async function signIn(key: string): Promise<void> {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
+  if (visitorDemo) headers.set("X-Demo-Session", demoSession());
   if (ownerKey) headers.set("Authorization", `Bearer ${ownerKey}`);
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,

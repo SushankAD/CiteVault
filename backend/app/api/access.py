@@ -1,6 +1,7 @@
 import os
 from secrets import compare_digest
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -34,8 +35,28 @@ def require_owner(owner: Annotated[bool, Depends(is_owner)]) -> None:
         )
 
 
-def require_library_access(owner: Annotated[bool, Depends(is_owner)]) -> None:
-    if not settings.public_demo:
+def require_library_access(
+    request: Request,
+    owner: Annotated[bool, Depends(is_owner)],
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    if settings.visitor_demo:
+        try:
+            visitor_id = UUID(request.headers.get("X-Demo-Session", ""))
+        except ValueError as exc:
+            raise HTTPException(401, "A demo session is required.") from exc
+        if visitor_id.version != 4 or owner:
+            raise HTTPException(401, "Invalid demo session.")
+        db.info["visitor_id"] = visitor_id
+    elif not settings.public_demo:
+        require_owner(owner)
+
+
+def require_write_access(
+    owner: Annotated[bool, Depends(is_owner)],
+    db: Annotated[Session, Depends(get_db)],
+) -> None:
+    if not db.info.get("visitor_id"):
         require_owner(owner)
 
 
@@ -53,6 +74,8 @@ def limit_queries(
         )
     # One atomic counter per visitor, plus a shared cap on paid model calls.
     buckets = [(f"visitor:{address}", 10)]
+    if "/upload" in request.url.path:
+        buckets = [(f"upload:{address}", 15), ("demo-uploads", 40)]
     if request.url.path.endswith("/ask"):
         buckets.append(("public-qa", 60))
     minute = db.scalar(text("SELECT floor(extract(epoch FROM now()) / 60)::bigint"))

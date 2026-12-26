@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.db.models import Chunk, Document
+from app.db.models import Chunk, Document, visible_documents
 from app.services.embeddings import embed_query
 
 DEFAULT_RRF_K = 60
@@ -64,8 +64,7 @@ def vector_search(
         .join(Document, Chunk.document_id == Document.id)
         .where(Chunk.embedding.is_not(None))
     )
-    if public_only:
-        stmt = stmt.where(Document.is_public.is_(True))
+    stmt = stmt.where(visible_documents(db, public_only))
     if document_id is not None:
         stmt = stmt.where(Chunk.document_id == document_id)
     stmt = stmt.order_by(distance.asc()).limit(top_k)
@@ -113,8 +112,7 @@ def keyword_search(
         .where(Chunk.search_tsv.is_not(None))
         .where(Chunk.search_tsv.op("@@")(ts_query))
     )
-    if public_only:
-        stmt = stmt.where(Document.is_public.is_(True))
+    stmt = stmt.where(visible_documents(db, public_only))
     if document_id is not None:
         stmt = stmt.where(Chunk.document_id == document_id)
     stmt = stmt.order_by(

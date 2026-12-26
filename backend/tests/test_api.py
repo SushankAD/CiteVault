@@ -18,7 +18,10 @@ from app.services.search import SearchResult
 class _DummySession:
     """Minimal session stub so FastAPI tests run without a live database."""
 
-    def get(self, model, key):
+    def __init__(self):
+        self.info = {}
+
+    def scalar(self, statement):
         return None
 
     def rollback(self) -> None:
@@ -165,9 +168,7 @@ def test_anonymous_writes_and_bad_credentials_are_rejected(client, monkeypatch):
 def test_guest_cannot_read_private_page(client, monkeypatch):
     app.dependency_overrides.pop(is_owner)
     monkeypatch.setattr(settings, "public_demo", True)
-    monkeypatch.setattr(
-        _DummySession, "get", lambda *_: type("Private", (), {"is_public": False})()
-    )
+    monkeypatch.setattr(_DummySession, "scalar", lambda *_: None)
     response = client.get(f"/api/documents/{uuid.uuid4()}/pages/1")
     assert response.status_code == 404
 
@@ -196,3 +197,28 @@ def test_private_library_requires_owner_and_hides_api_docs(client, monkeypatch):
         assert client.get(path).status_code == 401
     assert client.post("/api/search", json={"query": "RRF"}).status_code == 401
     assert client.post("/api/ask", json={"question": "RRF?"}).status_code == 401
+
+
+def test_visitor_demo_requires_a_session_and_scopes_search(client, monkeypatch):
+    app.dependency_overrides.pop(is_owner)
+    monkeypatch.setattr(settings, "visitor_demo", True)
+    monkeypatch.setattr(settings, "public_demo", True)
+    assert client.get("/api/documents").status_code == 401
+    assert (
+        client.get("/api/documents", headers={"X-Demo-Session": "bad"}).status_code
+        == 401
+    )
+    visitor = uuid.uuid4()
+
+    def search(db, **kwargs):
+        assert db.info["visitor_id"] == visitor
+        return []
+
+    monkeypatch.setattr(search_api, "hybrid_search_rrf", search)
+    headers = {"X-Demo-Session": str(visitor)}
+    assert (
+        client.post("/api/search", json={"query": "RRF"}, headers=headers).status_code
+        == 200
+    )
+    assert client.get("/api/evals/latest", headers=headers).json() is None
+    assert client.post("/api/owner", headers=headers).status_code == 401

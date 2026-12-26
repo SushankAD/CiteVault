@@ -1,7 +1,7 @@
 import { BarChart3, BookOpenCheck, FileSearch, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { getDocumentPage } from "../api/client";
+import { getDocumentPage, visitorDemo } from "../api/client";
 import type {
   Citation,
   DocumentPageResponse,
@@ -193,49 +193,51 @@ export function SourceViewer({
               No citation selected
             </p>
             <p className="mt-1 max-w-[230px] text-xs text-zinc-500">
-              Click any <span className="text-violet-400">[1]</span> badge in
-              an answer to inspect the full PDF page and highlighted paragraph.
+              Click any <span className="text-violet-400">[1]</span> badge in an
+              answer to inspect the full PDF page and highlighted paragraph.
             </p>
           </div>
         )}
       </div>
 
-      <div className="border-t border-zinc-800/80 p-3">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-200">
-              <BarChart3 className="h-3.5 w-3.5 text-violet-400" />
-              Retrieval Evaluation (pytest)
+      {!visitorDemo && (
+        <div className="border-t border-zinc-800/80 p-3">
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950/80 p-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-200">
+                <BarChart3 className="h-3.5 w-3.5 text-violet-400" />
+                Retrieval Evaluation (pytest)
+              </div>
+              {latestEval && (
+                <span className="text-[10px] text-zinc-500">
+                  {latestEval.total_cases} cases
+                </span>
+              )}
             </div>
-            {latestEval && (
-              <span className="text-[10px] text-zinc-500">
-                {latestEval.total_cases} cases
-              </span>
+
+            {latestEval ? (
+              <p className="mt-1.5 text-[11px] text-zinc-400">
+                Evals:{" "}
+                <span className="font-semibold text-emerald-400">
+                  {(latestEval.recall_at_5 * 100).toFixed(1)}% Recall@5
+                </span>{" "}
+                ·{" "}
+                <span className="font-semibold text-violet-400">
+                  {latestEval.mrr.toFixed(2)} MRR
+                </span>
+                {lastLatencyMs !== null && (
+                  <span> · {lastLatencyMs}ms Latency</span>
+                )}
+              </p>
+            ) : (
+              <p className="mt-1.5 text-[11px] text-zinc-500">
+                Run <code className="text-zinc-300">pytest</code> to record
+                Recall@5 &amp; MRR metrics.
+              </p>
             )}
           </div>
-
-          {latestEval ? (
-            <p className="mt-1.5 text-[11px] text-zinc-400">
-              Evals:{" "}
-              <span className="font-semibold text-emerald-400">
-                {(latestEval.recall_at_5 * 100).toFixed(1)}% Recall@5
-              </span>{" "}
-              ·{" "}
-              <span className="font-semibold text-violet-400">
-                {latestEval.mrr.toFixed(2)} MRR
-              </span>
-              {lastLatencyMs !== null && (
-                <span> · {lastLatencyMs}ms Latency</span>
-              )}
-            </p>
-          ) : (
-            <p className="mt-1.5 text-[11px] text-zinc-500">
-              Run <code className="text-zinc-300">pytest</code> to record
-              Recall@5 &amp; MRR metrics.
-            </p>
-          )}
         </div>
-      </div>
+      )}
     </aside>
   );
 }

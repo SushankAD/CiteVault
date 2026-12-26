@@ -17,6 +17,7 @@ import {
   listDocuments,
   signIn,
   uploadDocument,
+  visitorDemo,
 } from "./api/client";
 import { ChatPanel, type ChatMessage } from "./components/ChatPanel";
 import { DocumentSidebar } from "./components/DocumentSidebar";
@@ -54,7 +55,7 @@ export function App() {
         const [health, docs, evalRun] = await Promise.all([
           checkHealth().catch(() => null),
           privateLibrary ? [] : listDocuments(),
-          privateLibrary ? null : getLatestEval(),
+          privateLibrary || visitorDemo ? null : getLatestEval(),
         ]);
         setIsConnected(health?.status === "ok");
         setDocuments(docs);
@@ -124,6 +125,11 @@ export function App() {
     try {
       await deleteDocument(doc.id);
       setDocuments((prev) => prev.filter((item) => item.id !== doc.id));
+      if (visitorDemo) {
+        setMessages([]);
+        setActiveCitation(null);
+        setActiveMessageCitations([]);
+      }
       if (selectedDocumentId === doc.id) {
         setSelectedDocumentId(null);
       }
@@ -209,7 +215,7 @@ export function App() {
             {isConnected ? "pgvector: Connected" : "Checking DB..."}
           </span>
 
-          {!privateLibrary && (
+          {!privateLibrary && !visitorDemo && (
             <a
               href={`${API_BASE_URL}/docs`}
               target="_blank"
@@ -221,7 +227,14 @@ export function App() {
             </a>
           )}
 
-          {owner ? (
+          {visitorDemo ? (
+            <a
+              href="https://citevault-pi.vercel.app/"
+              className="text-xs text-zinc-300 hover:text-white"
+            >
+              Owner sign in
+            </a>
+          ) : owner ? (
             <button
               type="button"
               onClick={() => window.location.reload()}
@@ -274,7 +287,7 @@ export function App() {
               Owner sign in
             </button>
           )}
-          {owner && (
+          {(owner || visitorDemo) && (
             <>
               <input
                 ref={fileInputRef}
@@ -344,7 +357,9 @@ export function App() {
             isLoading={isLoadingDocs}
             deletingId={deletingId}
             onSelectDocument={setSelectedDocumentId}
-            onDeleteDocument={owner ? handleDeleteDocument : undefined}
+            onDeleteDocument={
+              owner || visitorDemo ? handleDeleteDocument : undefined
+            }
           />
           <ChatPanel
             messages={messages}
@@ -352,6 +367,11 @@ export function App() {
             selectedDocument={selectedDocument}
             isAsking={isAsking}
             onAsk={handleAsk}
+            onUpload={
+              visitorDemo && documents.length === 0 && !uploadProgress
+                ? () => fileInputRef.current?.click()
+                : undefined
+            }
             onSelectCitation={handleSelectCitation}
             onClearDocumentScope={() => setSelectedDocumentId(null)}
           />

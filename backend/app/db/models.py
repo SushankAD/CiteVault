@@ -2,9 +2,19 @@ import uuid
 from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import DateTime, Float, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import (
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import TSVECTOR, UUID
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
 from app.db.session import Base
 
@@ -20,6 +30,7 @@ class Document(Base):
     filename: Mapped[str] = mapped_column(String(255), nullable=False)
     page_count: Mapped[int] = mapped_column(Integer, nullable=False)
     is_public: Mapped[bool] = mapped_column(default=False, server_default="false")
+    visitor_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -29,6 +40,17 @@ class Document(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+
+
+def visible_documents(db: Session, public_only: bool):
+    """Apply the same scope to document reads and both search rankings."""
+    visitor = db.info.get("visitor_id")
+    if visitor:
+        return (Document.visitor_id == visitor) & (
+            Document.created_at > func.now() - text("interval '1 hour'")
+        )
+    scope = Document.visitor_id.is_(None)
+    return scope & Document.is_public.is_(True) if public_only else scope
 
 
 class Chunk(Base):

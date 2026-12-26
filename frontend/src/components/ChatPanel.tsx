@@ -22,6 +22,7 @@ interface ChatPanelProps {
   selectedDocument: DocumentListItem | null;
   isAsking: boolean;
   onAsk: (question: string) => Promise<void>;
+  onUpload?: () => void;
   onSelectCitation: (citation: Citation, messageCitations: Citation[]) => void;
   onClearDocumentScope: () => void;
 }
@@ -140,6 +141,7 @@ export function ChatPanel({
   selectedDocument,
   isAsking,
   onAsk,
+  onUpload,
   onSelectCitation,
   onClearDocumentScope,
 }: ChatPanelProps) {
@@ -198,12 +200,24 @@ export function ChatPanel({
               <MessageSquareText className="h-5 w-5" />
             </div>
             <h3 className="text-sm font-medium text-zinc-200">
-              Ask a question across your PDFs
+              {onUpload
+                ? "Start with your own PDF"
+                : "Ask a question across your PDFs"}
             </h3>
             <p className="mt-1 max-w-md text-xs text-zinc-500">
-              Click any inline citation badge to preview the full PDF page and
-              highlighted source paragraph on the right.
+              {onUpload
+                ? "Upload up to five PDFs, 20 MiB each. Your files are available in this tab for one hour. Questions and relevant passages go to the AI provider."
+                : "Click any inline citation badge to preview the full PDF page and highlighted source paragraph on the right."}
             </p>
+            {onUpload && (
+              <button
+                type="button"
+                onClick={onUpload}
+                className="mt-4 cursor-pointer rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500"
+              >
+                Choose PDFs
+              </button>
+            )}
           </div>
         ) : (
           messages.map((msg) => (
@@ -311,7 +325,7 @@ export function ChatPanel({
 
             <button
               type="submit"
-              disabled={isAsking || !question.trim()}
+              disabled={isAsking || !!onUpload || !question.trim()}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
