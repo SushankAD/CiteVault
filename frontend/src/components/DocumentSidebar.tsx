@@ -1,6 +1,15 @@
-import { Database, FileText, Loader2, Search, Trash2 } from "lucide-react";
-import { useState } from "react";
+import {
+  Clock3,
+  Database,
+  FileText,
+  Loader2,
+  Search,
+  Trash2,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 
+import { visitorDemo } from "../api/client";
+import { formatRemaining, secondsLeft } from "../demoExpiry";
 import type { DocumentListItem } from "../types/api";
 
 interface DocumentSidebarProps {
@@ -10,6 +19,7 @@ interface DocumentSidebarProps {
   deletingId: string | null;
   onSelectDocument: (id: string | null) => void;
   onDeleteDocument?: (doc: DocumentListItem) => Promise<void>;
+  onExpire: (ids: string[]) => void;
 }
 
 export function DocumentSidebar({
@@ -19,8 +29,29 @@ export function DocumentSidebar({
   deletingId,
   onSelectDocument,
   onDeleteDocument,
+  onExpire,
 }: DocumentSidebarProps) {
   const [filterQuery, setFilterQuery] = useState("");
+  const [now, setNow] = useState(Date.now);
+
+  useEffect(() => {
+    if (!visitorDemo || !documents.length) return;
+    const tick = () => {
+      const current = Date.now();
+      setNow(current);
+      const expired = documents.filter(
+        (doc) => secondsLeft(doc.created_at, current) === 0,
+      );
+      if (expired.length) onExpire(expired.map((doc) => doc.id));
+    };
+    tick();
+    const interval = window.setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [documents, onExpire]);
 
   const totalPages = documents.reduce((sum, d) => sum + d.page_count, 0);
   const totalChunks = documents.reduce((sum, d) => sum + d.chunk_count, 0);
@@ -70,6 +101,9 @@ export function DocumentSidebar({
             {filteredDocs.map((doc) => {
               const isSelected = selectedDocumentId === doc.id;
               const isDeleting = deletingId === doc.id;
+              const remaining = visitorDemo
+                ? secondsLeft(doc.created_at, now)
+                : null;
               return (
                 <li
                   key={doc.id}
@@ -125,6 +159,18 @@ export function DocumentSidebar({
                     <span className="inline-flex items-center rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-400 ring-1 ring-emerald-500/25">
                       Indexed
                     </span>
+                    {remaining !== null && (
+                      <span
+                        role="timer"
+                        aria-label={`Time left for ${doc.filename}`}
+                        className={`inline-flex items-center gap-1 text-[11px] tabular-nums ${
+                          remaining <= 300 ? "text-amber-300" : "text-zinc-300"
+                        }`}
+                      >
+                        <Clock3 className="h-3 w-3" aria-hidden="true" />
+                        {formatRemaining(remaining)} left
+                      </span>
+                    )}
                     {isSelected && (
                       <span className="text-[10px] font-medium text-violet-300">
                         Scoped to Q&amp;A

@@ -6,7 +6,13 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react";
 import { version } from "../package.json";
 
 import {
@@ -49,6 +55,27 @@ export function App() {
   const [checkingKey, setCheckingKey] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const libraryRevision = useRef(0);
+
+  const removeDocuments = useCallback((ids: string[]) => {
+    setDocuments((prev) => prev.filter((doc) => !ids.includes(doc.id)));
+    setSelectedDocumentId((id) => (id && ids.includes(id) ? null : id));
+    if (visitorDemo) {
+      libraryRevision.current++;
+      setMessages((prev) =>
+        prev.filter(
+          (message) =>
+            !message.citations.some((c) => ids.includes(c.document_id)),
+        ),
+      );
+    }
+    setActiveCitation((citation) =>
+      citation && ids.includes(citation.document_id) ? null : citation,
+    );
+    setActiveMessageCitations((prev) =>
+      prev.filter((c) => !ids.includes(c.document_id)),
+    );
+  }, []);
 
   useEffect(() => {
     const loadInitial = async () => {
@@ -125,19 +152,7 @@ export function App() {
     setDeletingId(doc.id);
     try {
       await deleteDocument(doc.id);
-      setDocuments((prev) => prev.filter((item) => item.id !== doc.id));
-      if (visitorDemo) {
-        setMessages([]);
-        setActiveCitation(null);
-        setActiveMessageCitations([]);
-      }
-      if (selectedDocumentId === doc.id) {
-        setSelectedDocumentId(null);
-      }
-      if (activeCitation?.document_id === doc.id) {
-        setActiveCitation(null);
-        setActiveMessageCitations([]);
-      }
+      removeDocuments([doc.id]);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to delete document.",
@@ -148,6 +163,7 @@ export function App() {
   };
 
   const handleAsk = async (question: string) => {
+    const revision = libraryRevision.current;
     setError(null);
     setIsAsking(true);
     try {
@@ -156,6 +172,7 @@ export function App() {
         top_k: 5,
         document_id: selectedDocumentId ?? undefined,
       });
+      if (revision !== libraryRevision.current) return;
       const newMessage: ChatMessage = {
         ...response,
         id: crypto.randomUUID(),
@@ -357,6 +374,7 @@ export function App() {
         <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[270px_minmax(0,1fr)_380px]">
           <DocumentSidebar
             documents={documents}
+            onExpire={removeDocuments}
             selectedDocumentId={selectedDocumentId}
             isLoading={isLoadingDocs}
             deletingId={deletingId}
