@@ -10,7 +10,7 @@ from app.config import settings
 
 app = FastAPI(
     title="CiteVault API",
-    version="1.2.0",
+    version="1.2.1",
     openapi_url="/openapi.json" if settings.enable_api_docs else None,
 )
 
