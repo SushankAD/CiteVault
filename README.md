@@ -1,6 +1,6 @@
 # CiteVault
 
-[Live app](https://citevault-pi.vercel.app/) · [API reference](#api-reference)
+[Try the public demo](https://citevault-demo.vercel.app/) · [Owner sign-in](https://citevault-pi.vercel.app/) · [API reference](#api-reference)
 
 [![CI](https://github.com/SushankAD/CiteVault/actions/workflows/ci.yml/badge.svg)](https://github.com/SushankAD/CiteVault/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
@@ -13,6 +13,8 @@
 ---
 
 ## Demo
+
+Open the [public demo](https://citevault-demo.vercel.app/) without signing in. Ask **What does RRF stand for?** and click a citation to inspect the source. Visitors can search and ask questions about two sample PDFs. The public demo uses a separate database and only the owner can upload or delete PDFs in the private app.
 
 The library contains **8 indexed PDFs, 63 pages, and 414 chunks**. With `6T-Parallel Circuits.pdf` selected, I asked **What happens to the voltage across each branch of a parallel circuit?** CiteVault answered that the voltage is identical across each branch. Clicking citation **[3]** highlights the supporting paragraph on page 3.
 
