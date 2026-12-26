@@ -20,10 +20,6 @@ The library contains **8 indexed PDFs, 63 pages, and 414 chunks**. With `6T-Para
 
 ![CiteVault showing eight indexed PDFs, the parallel circuit answer, and citation 3 highlighted on page 3](docs/citation-preview.jpg)
 
-## Try the local demo
-
-The local demo includes two sample PDFs. Visitors can search and ask questions about these samples. The owner can sign in to upload PDFs, search private documents, and delete documents. New uploads are private by default. The owner key stays in memory until you sign out or refresh the page.
-
 Public searches and questions share a limit of 10 requests per visitor per minute. The demo accepts up to 60 public questions per minute in total. The API returns HTTP 429 when a limit is reached.
 
 After signing in, choose **Upload PDFs** and select one or more files. CiteVault indexes them in order, with a 20 MiB limit per PDF. If a file fails, the remaining files continue and the app lists the failed filenames.
